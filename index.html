@@ -7,14 +7,48 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
     :root {
+      --bg: #0f141c;
+      --card: #161d28;
+      --card-2: #1c2533;
+      --ink: #e8eef6;
+      --muted: #9aa7b8;
+      --primary: #5b8fd9;
+      --primary-ink: #0b1320;
+      --accent: #34d399;
+      --warn: #fbbf24;
+      --border: #283446;
+      --input-bg: #101620;
+      --band-tdee: rgba(148, 163, 184, 0.14);
+      --line-tdee: #94a3b8;
+      --band-target: rgba(52, 211, 153, 0.15);
+      --line-target: #34d399;
+      --bar-fill: rgba(148, 163, 184, 0.34);
+      --bar-stroke: #cbd5e1;
+      --mid-line: #7dd3fc;
+      --mid-dot: #f59e0b;
+      --grid: rgba(148, 163, 184, 0.14);
+    }
+    body.light-mode {
       --bg: #f6f4ef;
       --card: #ffffff;
+      --card-2: #f6f4ef;
       --ink: #1f2937;
       --muted: #6b7280;
       --primary: #1f3a5f;
+      --primary-ink: #ffffff;
       --accent: #2f7d6b;
       --warn: #b45309;
       --border: #e5dfd5;
+      --input-bg: #ffffff;
+      --band-tdee: rgba(71, 85, 105, 0.14);
+      --line-tdee: #334155;
+      --band-target: rgba(47, 125, 107, 0.16);
+      --line-target: #1f6f5c;
+      --bar-fill: rgba(148, 163, 184, 0.55);
+      --bar-stroke: #475569;
+      --mid-line: #1f3a5f;
+      --mid-dot: #d96b27;
+      --grid: rgba(15, 23, 42, 0.08);
     }
     * { box-sizing: border-box; }
     body {
@@ -23,6 +57,7 @@
       background: var(--bg);
       color: var(--ink);
       line-height: 1.5;
+      transition: background-color 0.2s ease, color 0.2s ease;
     }
     .container {
       max-width: 1120px;
@@ -37,7 +72,7 @@
       gap: 12px;
       margin-bottom: 16px;
     }
-    h1 { margin: 0; font-size: 1.5rem; color: var(--primary); }
+    h1 { margin: 0; font-size: 1.5rem; color: var(--ink); }
     .subtitle { color: var(--muted); font-size: 0.92rem; }
     .kpis {
       display: grid;
@@ -50,10 +85,10 @@
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 14px 16px;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
     }
     .kpi .label { font-size: 0.85rem; color: var(--muted); }
-    .kpi .val { font-size: 1.35rem; font-weight: 700; color: var(--primary); margin-top: 2px; }
+    .kpi .val { font-size: 1.35rem; font-weight: 700; color: var(--ink); margin-top: 2px; }
     .kpi .sub { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
     .card {
       background: var(--card);
@@ -61,7 +96,7 @@
       border-radius: 14px;
       padding: 18px 20px;
       margin-bottom: 16px;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
     }
     .chart-header {
       display: flex;
@@ -89,31 +124,39 @@
       margin-left: 5px;
       vertical-align: middle;
     }
-    .swatch.circle { border-radius: 999px; border: 2px solid #1f3a5f; background: #d96b27; }
+    .swatch.circle {
+      border-radius: 999px;
+      border: 2px solid var(--mid-line);
+      background: var(--mid-dot);
+    }
     .grid-form {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
       gap: 10px;
       align-items: end;
     }
-    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: var(--ink); }
     input, button {
       width: 100%;
       padding: 9px 10px;
       border-radius: 8px;
-      border: 1px solid #cfd8e3;
+      border: 1px solid var(--border);
+      background: var(--input-bg);
+      color: var(--ink);
       font-size: 0.95rem;
     }
+    input::placeholder { color: var(--muted); }
     button {
       background: var(--primary);
-      color: #fff;
+      color: var(--primary-ink);
       border: none;
-      font-weight: 600;
+      font-weight: 700;
       cursor: pointer;
     }
     button.secondary {
-      background: #e9eef4;
-      color: var(--primary);
+      background: var(--card-2);
+      color: var(--ink);
+      border: 1px solid var(--border);
     }
     .status-bar {
       display: flex;
@@ -130,10 +173,13 @@
       border-radius: 999px;
       font-size: 0.8rem;
       font-weight: 600;
-      background: #e6f4ef;
+      background: rgba(52, 211, 153, 0.16);
       color: var(--accent);
     }
-    .badge.warn { background: #fef3c7; color: var(--warn); }
+    .badge.warn {
+      background: rgba(251, 191, 36, 0.18);
+      color: var(--warn);
+    }
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
     th, td {
@@ -142,7 +188,9 @@
       text-align: center;
       white-space: nowrap;
     }
-    th { background: #f6f4ef; color: var(--primary); font-weight: 700; }
+    th { background: var(--card-2); color: var(--ink); font-weight: 700; }
+    tbody tr { cursor: pointer; }
+    tbody tr:hover { background: rgba(148, 163, 184, 0.08); }
     td.notes, th.notes { text-align: right; white-space: normal; min-width: 180px; }
     .actions { display: flex; gap: 8px; flex-wrap: wrap; }
     .actions button { width: auto; padding: 8px 14px; }
@@ -156,6 +204,7 @@
         <div class="subtitle">מסונכרן מול Google Sheets עם מטמון מקומי (localStorage)</div>
       </div>
       <div class="actions">
+        <button class="secondary" id="themeBtn" type="button">מצב בהיר</button>
         <button class="secondary" id="refreshBtn" type="button">רענן מ-Sheets</button>
         <button class="secondary" id="exportBtn" type="button">ייצוא JSON</button>
       </div>
@@ -186,10 +235,10 @@
           <p class="chart-desc">עמודות טווח (תחתון–עליון), קו סה"כ אמצעי, רצועת יעד גרעון (1,850–1,950) ורצועת TDEE משוער (2,400–2,600)</p>
         </div>
         <div class="legend-pills">
-          <span><span class="swatch" style="background:rgba(148,163,184,0.45);border:1px solid #64748b;"></span>טווח יומי (תחתון–עליון)</span>
+          <span><span class="swatch" style="background:var(--bar-fill);border:1px solid var(--bar-stroke);"></span>טווח יומי (תחתון–עליון)</span>
           <span><span class="swatch circle"></span>סה"כ אמצעי</span>
-          <span><span class="swatch" style="background:rgba(47,125,107,0.22);border:1px dashed #2f7d6b;"></span>יעד גרעון (1,900)</span>
-          <span><span class="swatch" style="background:rgba(71,85,105,0.18);border:1px dashed #475569;"></span>TDEE (2,500)</span>
+          <span><span class="swatch" style="background:var(--band-target);border:1px dashed var(--line-target);"></span>יעד גרעון (1,900)</span>
+          <span><span class="swatch" style="background:var(--band-tdee);border:1px dashed var(--line-tdee);"></span>TDEE (2,500)</span>
         </div>
       </div>
       <div class="status-bar">
@@ -200,7 +249,7 @@
     </div>
 
     <div class="card">
-      <h2 style="margin:0 0 12px;font-size:1.1rem;color:var(--primary);">הוספה / עדכון יום</h2>
+      <h2 style="margin:0 0 12px;font-size:1.1rem;color:var(--ink);">הוספה / עדכון יום</h2>
       <form id="entryForm" class="grid-form">
         <div>
           <label for="dateInput">תאריך</label>
@@ -248,6 +297,7 @@
     const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbw9zYp2iBLAkjNgNpJRXDdCmYFgTgmZ6NSUknKqouBdlWggkITXPyBTJkBpcgGHaIWL/exec";
     const SECRET_TOKEN = "my-tracker-9482";
     const CACHE_KEY = "calorie_tracker_cache_v1";
+    const THEME_KEY = "calorie_tracker_theme_v1";
 
     const FALLBACK_ROWS = [
       { "תאריך": "18.12.2026", 'סה"כ תחתון': 1385, 'סה"כ אמצעי': 1722.5, 'סה"כ עליון': 2060, "יעד רצוי (מינ')": 1850, "יעד רצוי (מקס')": 1950, "יעד רגיל (מינ')": 2400, "יעד רגיל (מקס')": 2600, "סטטוס מול יעד": "מתחת ליעד", "הערות": "יום נעול" },
@@ -257,6 +307,19 @@
     ];
 
     let chartInstance = null;
+    let lastRows = [];
+
+    function cssVar(name) {
+      return getComputedStyle(document.body).getPropertyValue(name).trim();
+    }
+
+    function applyTheme(mode) {
+      const isLight = mode === "light";
+      document.body.classList.toggle("light-mode", isLight);
+      document.getElementById("themeBtn").textContent = isLight ? "מצב כהה" : "מצב בהיר";
+      try { localStorage.setItem(THEME_KEY, isLight ? "light" : "dark"); } catch (_) {}
+      if (lastRows.length) renderChart(lastRows);
+    }
 
     function toNum(v) {
       if (v === "" || v === null || v === undefined) return null;
@@ -331,23 +394,91 @@
         drawBand(
           opts.tdeeMin ?? 2400,
           opts.tdeeMax ?? 2600,
-          "rgba(71, 85, 105, 0.14)",
+          cssVar("--band-tdee"),
           opts.tdeeMid ?? 2500,
-          "#334155",
+          cssVar("--line-tdee"),
           "TDEE 2,500"
         );
         drawBand(
           opts.targetMin ?? 1850,
           opts.targetMax ?? 1950,
-          "rgba(47, 125, 107, 0.16)",
+          cssVar("--band-target"),
           opts.targetMid ?? 1900,
-          "#1f6f5c",
+          cssVar("--line-target"),
           "יעד 1,900"
         );
       }
     };
 
+    function renderChart(rows) {
+      const first = rows[0] || {};
+      const ctx = document.getElementById("calorieChart").getContext("2d");
+      if (chartInstance) chartInstance.destroy();
+
+      const tickColor = cssVar("--muted");
+      const gridColor = cssVar("--grid");
+
+      chartInstance = new Chart(ctx, {
+        type: "bar",
+        plugins: [referenceBandsPlugin],
+        data: {
+          labels: rows.map(r => r.date),
+          datasets: [
+            {
+              type: "bar",
+              label: 'טווח יומי (תחתון–עליון)',
+              data: rows.map(r => [r.low, r.high]),
+              backgroundColor: cssVar("--bar-fill"),
+              borderColor: cssVar("--bar-stroke"),
+              borderWidth: 1.5,
+              borderRadius: 8,
+              borderSkipped: false,
+              barPercentage: 0.45,
+              categoryPercentage: 0.72
+            },
+            {
+              type: "line",
+              label: 'סה"כ אמצעי',
+              data: rows.map(r => Math.round(r.mid)),
+              borderColor: cssVar("--mid-line"),
+              backgroundColor: cssVar("--mid-dot"),
+              borderWidth: 2.2,
+              pointRadius: 6,
+              pointHoverRadius: 7,
+              pointBorderColor: cssVar("--mid-line"),
+              pointBorderWidth: 2,
+              tension: 0.35
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { display: false },
+            referenceBandsPlugin: {
+              targetMin: first.tMin ?? 1850,
+              targetMax: first.tMax ?? 1950,
+              targetMid: ((first.tMin ?? 1850) + (first.tMax ?? 1950)) / 2,
+              tdeeMin: first.dMin ?? 2400,
+              tdeeMax: first.dMax ?? 2600,
+              tdeeMid: ((first.dMin ?? 2400) + (first.dMax ?? 2600)) / 2
+            }
+          },
+          scales: {
+            x: { ticks: { color: tickColor }, grid: { color: gridColor } },
+            y: {
+              beginAtZero: true,
+              suggestedMax: 3000,
+              ticks: { stepSize: 500, color: tickColor },
+              grid: { color: gridColor }
+            }
+          }
+        }
+      });
+    }
+
     function render(rows) {
+      lastRows = rows;
       const tbody = document.getElementById("rowsBody");
       tbody.innerHTML = "";
 
@@ -387,65 +518,7 @@
       document.getElementById("avgSummary").textContent =
         rows.length ? `ממוצע (${rows.length} ימים): תחתון ${avgLow} | אמצעי ${avgMid} | עליון ${avgHigh}` : "";
 
-      const first = rows[0] || {};
-      const ctx = document.getElementById("calorieChart").getContext("2d");
-      if (chartInstance) chartInstance.destroy();
-
-      chartInstance = new Chart(ctx, {
-        type: "bar",
-        plugins: [referenceBandsPlugin],
-        data: {
-          labels: rows.map(r => r.date),
-          datasets: [
-            {
-              type: "bar",
-              label: 'טווח יומי (תחתון–עליון)',
-              data: rows.map(r => [r.low, r.high]),
-              backgroundColor: "rgba(148, 163, 184, 0.55)",
-              borderColor: "#475569",
-              borderWidth: 1.5,
-              borderRadius: 8,
-              borderSkipped: false,
-              barPercentage: 0.45,
-              categoryPercentage: 0.72
-            },
-            {
-              type: "line",
-              label: 'סה"כ אמצעי',
-              data: rows.map(r => Math.round(r.mid)),
-              borderColor: "#1f3a5f",
-              backgroundColor: "#d96b27",
-              borderWidth: 2.2,
-              pointRadius: 6,
-              pointHoverRadius: 7,
-              pointBorderColor: "#1f3a5f",
-              pointBorderWidth: 2,
-              tension: 0.35
-            }
-          ]
-        },
-        options: {
-          responsive: true,
-          plugins: {
-            legend: { display: false },
-            referenceBandsPlugin: {
-              targetMin: first.tMin ?? 1850,
-              targetMax: first.tMax ?? 1950,
-              targetMid: ((first.tMin ?? 1850) + (first.tMax ?? 1950)) / 2,
-              tdeeMin: first.dMin ?? 2400,
-              tdeeMax: first.dMax ?? 2600,
-              tdeeMid: ((first.dMin ?? 2400) + (first.dMax ?? 2600)) / 2
-            }
-          },
-          scales: {
-            y: {
-              beginAtZero: true,
-              suggestedMax: 3000,
-              ticks: { stepSize: 500 }
-            }
-          }
-        }
-      });
+      renderChart(rows);
     }
 
     function loadCache() {
@@ -489,6 +562,11 @@
         setStatus("מצב מטמון מקומי (שגיאת רשת/CORS)", true);
       }
     }
+
+    document.getElementById("themeBtn").addEventListener("click", () => {
+      const next = document.body.classList.contains("light-mode") ? "dark" : "light";
+      applyTheme(next);
+    });
 
     document.getElementById("entryForm").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -544,6 +622,11 @@
       a.click();
       URL.revokeObjectURL(url);
     });
+
+    let savedTheme = "dark";
+    try { savedTheme = localStorage.getItem(THEME_KEY) || "dark"; } catch (_) {}
+    document.body.classList.toggle("light-mode", savedTheme === "light");
+    document.getElementById("themeBtn").textContent = savedTheme === "light" ? "מצב כהה" : "מצב בהיר";
 
     render(loadCache());
     fetchFromSheets();
