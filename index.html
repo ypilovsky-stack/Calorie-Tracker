@@ -226,18 +226,25 @@
       function getUrl() {
         return (localStorage.getItem(URL_KEY) || DEFAULT_URL).trim();
       }
-      function today() {
+      function todayLocal() {
         const d = new Date();
-        return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        return `${y}-${m}-${day}`;
       }
       function normDate(v) {
         if (!v) return "";
         const s = String(v).trim();
-        if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
-        const m = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
-        if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
-        const d = new Date(s);
-        return Number.isNaN(d.getTime()) ? s : d.toISOString().slice(0, 10);
+        const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+        const dmy = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
+        if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}`;
+        return s;
+      }
+      function fmtDisplayDate(iso) {
+        const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        return m ? `${m[3]}.${m[2]}.${m[1]}` : iso;
       }
 
       function openTab(name) {
@@ -302,23 +309,20 @@
 
       function renderTables() {
         const dRev = [...state.daily].reverse();
-        const fmtDaily = d => `<tr><td>${d.date}</td><td><strong>${d.low}–${d.high}</strong></td><td>${d.avg === "" ? "—" : d.avg}</td><td>${d.min}–${d.max}</td><td>${d.status}</td><td>${d.notes}</td></tr>`;
+        const fmtDaily = d => `<tr><td>${fmtDisplayDate(d.date)}</td><td><strong>${d.low}–${d.high}</strong></td><td>${d.avg === "" ? "—" : d.avg}</td><td>${d.min}–${d.max}</td><td>${d.status}</td><td>${d.notes}</td></tr>`;
         document.getElementById("tDaily").innerHTML = dRev.slice(0, 15).map(fmtDaily).join("") || `<tr><td colspan="6">אין נתונים</td></tr>`;
         document.getElementById("hDaily").innerHTML = dRev.map(fmtDaily).join("") || `<tr><td colspan="6">אין נתונים</td></tr>`;
 
         const wRev = [...state.weight].reverse();
-        const fmtW = w => `<tr><td>${w.date}</td><td><strong>${w.weight}</strong></td><td>${w.notes}</td></tr>`;
+        const fmtW = w => `<tr><td>${fmtDisplayDate(w.date)}</td><td><strong>${w.weight}</strong></td><td>${w.notes}</td></tr>`;
         document.getElementById("tWeight").innerHTML = wRev.slice(0, 15).map(fmtW).join("") || `<tr><td colspan="3">אין נתונים</td></tr>`;
         document.getElementById("hWeight").innerHTML = wRev.map(fmtW).join("") || `<tr><td colspan="3">אין נתונים</td></tr>`;
       }
 
       function drawCharts() {
-        if (typeof window.Chart === "undefined") {
-          log("Chart.js לא נטען");
-          return;
-        }
+        if (typeof window.Chart === "undefined") return;
         try {
-          const labels = state.daily.map(d => d.date);
+          const labels = state.daily.map(d => fmtDisplayDate(d.date));
           const highs = state.daily.map(d => d.high);
           const lows = state.daily.map(d => d.low);
           const avgs = state.daily.map(d => (d.avg === "" ? null : Number(d.avg)));
@@ -343,7 +347,7 @@
           chartW = new Chart(document.getElementById("cWeight"), {
             type: "line",
             data: {
-              labels: state.weight.map(w => w.date),
+              labels: state.weight.map(w => fmtDisplayDate(w.date)),
               datasets: [
                 { label: 'משקל (ק"ג)', data: state.weight.map(w => w.weight), borderColor: "#10b981", borderWidth: 2 }
               ]
@@ -384,7 +388,7 @@
         if (action === "sync") {
           await syncAll();
         } else if (action === "save-daily") {
-          const date = document.getElementById("dDate").value;
+          const date = normDate(document.getElementById("dDate").value);
           const lowRaw = document.getElementById("dLow").value;
           const highRaw = document.getElementById("dHigh").value;
           if (!date || (lowRaw === "" && highRaw === "")) return setMsg("הזן תאריך ומינימום/מקסימום קלוריות", "err");
@@ -401,15 +405,15 @@
               status: document.getElementById("dStatus").value.trim(),
               notes: document.getElementById("dNotes").value.trim()
             });
-            log("POST daily OK row=" + res.row);
+            log(`POST daily OK row=${res.row} date=${res.date}`);
             await syncAll();
-            setMsg(`נשמר יום (שורה ${res.row})`, "ok");
+            setMsg(`נשמר יום ${fmtDisplayDate(res.date)} (שורה ${res.row})`, "ok");
           } catch (e) {
             setMsg("שגיאה בשמירת יום: " + e.message, "err");
             log("ERR POST daily: " + e.message);
           }
         } else if (action === "save-weight") {
-          const date = document.getElementById("wDate").value;
+          const date = normDate(document.getElementById("wDate").value);
           const weight = Number(document.getElementById("wVal").value);
           if (!date || !weight) return setMsg("הזן תאריך ומשקל", "err");
           try {
@@ -419,9 +423,9 @@
               weight,
               notes: document.getElementById("wNotes").value.trim()
             });
-            log("POST weight OK row=" + res.row);
+            log(`POST weight OK row=${res.row} date=${res.date}`);
             await syncAll();
-            setMsg(`נשמרה שקילה (שורה ${res.row})`, "ok");
+            setMsg(`נשמרה שקילה ${fmtDisplayDate(res.date)} (שורה ${res.row})`, "ok");
           } catch (e) {
             setMsg("שגיאה בשמירת שקילה: " + e.message, "err");
             log("ERR POST weight: " + e.message);
@@ -438,8 +442,8 @@
         }
       });
 
-      document.getElementById("dDate").value = today();
-      document.getElementById("wDate").value = today();
+      document.getElementById("dDate").value = todayLocal();
+      document.getElementById("wDate").value = todayLocal();
       document.getElementById("urlInput").value = getUrl();
       syncAll();
     })();
