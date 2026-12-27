@@ -17,7 +17,7 @@
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
-    .wrap { max-width: 980px; margin: 0 auto; display: grid; gap: 16px; }
+    .wrap { max-width: 1080px; margin: 0 auto; display: grid; gap: 16px; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
     .header-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
     .edit-badge {
@@ -48,9 +48,13 @@
     .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 8px; }
     .legend span { display: inline-flex; align-items: center; gap: 6px; }
     .dot { width: 10px; height: 10px; border-radius: 999px; display: inline-block; }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
-    th, td { border-bottom: 1px solid var(--border); padding: 8px; text-align: right; vertical-align: middle; }
-    th { color: var(--muted); }
+    .table-wrap { width: 100%; overflow-x: auto; }
+    table { width: 100%; min-width: 780px; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+    th, td { border-bottom: 1px solid var(--border); padding: 8px 10px; text-align: right; vertical-align: middle; }
+    th { color: var(--muted); white-space: nowrap; }
+    .nowrap { white-space: nowrap; }
+    .col-range { min-width: 135px; white-space: nowrap; }
+    .col-target { min-width: 125px; white-space: nowrap; }
     tr.editing-row { background: rgba(245, 158, 11, 0.12); }
   </style>
 </head>
@@ -112,19 +116,21 @@
 
     <div class="card">
       <h3 style="margin:0 0 8px;">רשומות יומיות אחרונות</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>תאריך</th>
-            <th>טווח (מינ'-מקס')</th>
-            <th>ממוצע</th>
-            <th>יעד</th>
-            <th>הערות</th>
-            <th>פעולה</th>
-          </tr>
-        </thead>
-        <tbody id="rowsBody"></tbody>
-      </table>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>תאריך</th>
+              <th class="col-range">טווח (מינ'-מקס')</th>
+              <th>ממוצע</th>
+              <th class="col-target">יעד</th>
+              <th>הערות</th>
+              <th>פעולה</th>
+            </tr>
+          </thead>
+          <tbody id="rowsBody"></tbody>
+        </table>
+      </div>
     </div>
   </div>
 
@@ -317,12 +323,12 @@
         const notes = r[9] ?? "";
 
         tr.innerHTML = `
-          <td>${toDisplayDate(r[0])}</td>
-          <td>${low}–${high}</td>
-          <td>${avg}</td>
-          <td>${tMin}–${tMax}</td>
+          <td class="nowrap">${toDisplayDate(r[0])}</td>
+          <td class="col-range">${low}–${high}</td>
+          <td class="nowrap">${avg}</td>
+          <td class="col-target">${tMin}–${tMax}</td>
           <td>${notes}</td>
-          <td><button type="button" class="small edit-btn">ערוך</button></td>
+          <td class="nowrap"><button type="button" class="small edit-btn">ערוך</button></td>
         `;
         tr.querySelector(".edit-btn").addEventListener("click", () => startEditRow(r));
         body.appendChild(tr);
