@@ -109,7 +109,7 @@
 <body>
   <header>
     <strong>מעקב תזונה ומשקל</strong>
-    <div class="tabs">
+    <div class="tabs" id="tabsBar">
       <button type="button" class="tab active" data-tab="daily">מעקב יומי</button>
       <button type="button" class="tab" data-tab="weight">מעקב משקל</button>
       <button type="button" class="tab" data-tab="charts">גרפים</button>
@@ -123,7 +123,7 @@
 
     <section id="tab-daily" class="section active">
       <div class="card">
-        <h3>מעקב קלורי יומי (מינימום / מקסימום)</h3>
+        <h3>מעקב קלורי יומי (מינימום / מקסימום — ממוצע מחושב בגיליון)</h3>
         <div class="grid">
           <label>תאריך <input type="date" id="dDate" /></label>
           <label>קלוריות מינימום <input type="number" id="dLow" placeholder="1850" /></label>
@@ -134,13 +134,13 @@
           <label>הערות <input type="text" id="dNotes" placeholder="הערות" /></label>
         </div>
         <div class="row">
-          <button type="button" class="primary" id="btnSaveDaily">שמור יום</button>
-          <button type="button" id="btnReloadDaily">טען מ-Sheets</button>
+          <button type="button" class="primary" data-action="save-daily">שמור יום</button>
+          <button type="button" data-action="sync">טען מ-Sheets</button>
         </div>
       </div>
       <div class="card">
         <h3>רשומות יומיות אחרונות</h3>
-        <div class="wrap"><table><thead><tr><th>תאריך</th><th>טווח (מינ'–מקס')</th><th>אמצע</th><th>יעד</th><th>סטטוס</th><th>הערות</th></tr></thead><tbody id="tDaily"></tbody></table></div>
+        <div class="wrap"><table><thead><tr><th>תאריך</th><th>טווח (מינ'–מקס')</th><th>ממוצע (גיליון)</th><th>יעד</th><th>סטטוס</th><th>הערות</th></tr></thead><tbody id="tDaily"></tbody></table></div>
       </div>
     </section>
 
@@ -153,8 +153,8 @@
           <label>הערות <input type="text" id="wNotes" placeholder="בוקר" /></label>
         </div>
         <div class="row">
-          <button type="button" class="primary" id="btnSaveWeight">שמור שקילה</button>
-          <button type="button" id="btnReloadWeight">טען מ-Sheets</button>
+          <button type="button" class="primary" data-action="save-weight">שמור שקילה</button>
+          <button type="button" data-action="sync">טען מ-Sheets</button>
         </div>
       </div>
       <div class="card">
@@ -165,11 +165,11 @@
 
     <section id="tab-charts" class="section">
       <div class="card">
-        <h3>גרף קלוריות (מינימום / מקסימום / אמצע לכל נקודה)</h3>
+        <h3>גרף קלוריות (מינימום / מקסימום / ממוצע לכל נקודה)</h3>
         <canvas id="cCal"></canvas>
       </div>
       <div class="card">
-        <h3>גרף משקל (הממוצע מחושב בגיליון)</h3>
+        <h3>גרף משקל</h3>
         <canvas id="cWeight"></canvas>
       </div>
     </section>
@@ -177,7 +177,7 @@
     <section id="tab-history" class="section">
       <div class="card">
         <h3>היסטוריה — מעקב יומי</h3>
-        <div class="wrap"><table><thead><tr><th>תאריך</th><th>טווח (מינ'–מקס')</th><th>אמצע</th><th>יעד</th><th>סטטוס</th><th>הערות</th></tr></thead><tbody id="hDaily"></tbody></table></div>
+        <div class="wrap"><table><thead><tr><th>תאריך</th><th>טווח (מינ'–מקס')</th><th>ממוצע (גיליון)</th><th>יעד</th><th>סטטוס</th><th>הערות</th></tr></thead><tbody id="hDaily"></tbody></table></div>
       </div>
       <div class="card">
         <h3>היסטוריה — מעקב משקל</h3>
@@ -192,9 +192,9 @@
           <label style="grid-column:1/-1">Web App URL <input type="url" id="urlInput" /></label>
         </div>
         <div class="row">
-          <button type="button" class="primary" id="btnSaveUrl">שמור כתובת</button>
-          <button type="button" id="btnSyncNow">סנכרן עכשיו</button>
-          <button type="button" id="btnResetUrl">אפס כתובת</button>
+          <button type="button" class="primary" data-action="save-url">שמור כתובת</button>
+          <button type="button" data-action="sync">סנכרן עכשיו</button>
+          <button type="button" data-action="reset-url">אפס כתובת</button>
         </div>
       </div>
     </section>
@@ -206,77 +206,243 @@
   </main>
 
   <script>
-    const DEFAULT_URL = "https://script.google.com/macros/s/AKfycbzqJQCbvrd36Ew5gyOOh3k4WPHGj6Nr1aYMWhip-WPerKGDVAn57fqRxEZ4D_4ogEfd/exec";
-    const URL_KEY = "tracker_url_v2";
-    const state = { daily: [], weight: [] };
-    let chartCal = null, chartW = null;
+    (function () {
+      const DEFAULT_URL = "https://script.google.com/macros/s/AKfycbzqJQCbvrd36Ew5gyOOh3k4WPHGj6Nr1aYMWhip-WPerKGDVAn57fqRxEZ4D_4ogEfd/exec";
+      const URL_KEY = "tracker_url_v2";
+      const state = { daily: [], weight: [] };
+      let chartCal = null, chartW = null;
 
-    function log(line) {
-      const box = document.getElementById("logBox");
-      box.textContent = `[${new Date().toLocaleTimeString("he-IL")}] ${line}\n` + box.textContent;
-    }
-    function setMsg(text, type = "") {
-      const m = document.getElementById("msg");
-      m.textContent = text;
-      m.className = type;
-    }
-    function getUrl() {
-      return (localStorage.getItem(URL_KEY) || DEFAULT_URL).trim();
-    }
-    function today() {
-      const d = new Date();
-      return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-    }
-    function normDate(v) {
-      if (!v) return "";
-      const s = String(v).trim();
-      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
-      const m = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
-      if (m) return `${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`;
-      const d = new Date(s);
-      return Number.isNaN(d.getTime()) ? s : d.toISOString().slice(0, 10);
-    }
+      function log(line) {
+        const box = document.getElementById("logBox");
+        if (!box) return;
+        box.textContent = `[${new Date().toLocaleTimeString("he-IL")}] ${line}\n` + box.textContent;
+      }
+      function setMsg(text, type = "") {
+        const m = document.getElementById("msg");
+        if (!m) return;
+        m.textContent = text;
+        m.className = type;
+      }
+      function getUrl() {
+        return (localStorage.getItem(URL_KEY) || DEFAULT_URL).trim();
+      }
+      function today() {
+        const d = new Date();
+        return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+      }
+      function normDate(v) {
+        if (!v) return "";
+        const s = String(v).trim();
+        if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+        const m = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+        if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+        const d = new Date(s);
+        return Number.isNaN(d.getTime()) ? s : d.toISOString().slice(0, 10);
+      }
 
-    function openTab(name) {
-      document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
-      document.querySelectorAll(".section").forEach(s => s.classList.toggle("active", s.id === "tab-" + name));
-      if (name === "charts") drawCharts();
-    }
+      function openTab(name) {
+        document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+        document.querySelectorAll(".section").forEach(s => s.classList.toggle("active", s.id === "tab-" + name));
+        if (name === "charts") drawCharts();
+      }
 
-    document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => openTab(b.dataset.tab)));
+      async function apiGet(sheet) {
+        const res = await fetch(`${getUrl()}?sheet=${encodeURIComponent(sheet)}`, { cache: "no-store" });
+        const txt = await res.text();
+        let data;
+        try { data = JSON.parse(txt); } catch { throw new Error("GET לא החזיר JSON: " + txt.slice(0, 120)); }
+        if (!data.ok) throw new Error(data.error || "GET נכשל");
+        return data.rows || [];
+      }
 
-    async function apiGet(sheet) {
-      const res = await fetch(`${getUrl()}?sheet=${encodeURIComponent(sheet)}`, { cache: "no-store" });
-      const txt = await res.text();
-      let data;
-      try { data = JSON.parse(txt); } catch { throw new Error("GET לא החזיר JSON: " + txt.slice(0, 120)); }
-      if (!data.ok) throw new Error(data.error || "GET נכשל");
-      return data.rows || [];
-    }
+      async function apiPost(payload) {
+        const res = await fetch(getUrl(), {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload),
+          redirect: "follow"
+        });
+        const txt = await res.text();
+        let data;
+        try { data = JSON.parse(txt); } catch { throw new Error("POST לא החזיר JSON: " + txt.slice(0, 120)); }
+        if (!data.ok) throw new Error(data.error || "POST נכשל");
+        return data;
+      }
 
-    async function apiPost(payload) {
-      const body = JSON.stringify({ appendMode: "first_empty_row", ...payload });
-      const res = await fetch(getUrl(), {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body,
-        redirect: "follow"
+      function parseDaily(rows) {
+        if (!Array.isArray(rows) || rows.length < 2) return [];
+        return rows.slice(1).map(r => {
+          const date = normDate(r[0]);
+          if (!date) return null;
+          const low = Number(r[1] || 0);
+          const avg = Number(r[2] || 0);
+          const high = Number(r[3] || 0);
+          return {
+            date,
+            low: low || high || 0,
+            high: Math.max(high || 0, low || 0),
+            avg: avg || "",
+            min: Number(r[4] || 1850),
+            max: Number(r[5] || 1950),
+            status: String(r[8] || ""),
+            notes: String(r[9] || "")
+          };
+        }).filter(Boolean).sort((a, b) => a.date.localeCompare(b.date));
+      }
+
+      function parseWeight(rows) {
+        if (!Array.isArray(rows) || rows.length < 8) return [];
+        return rows.slice(7).map(r => {
+          const date = normDate(r[1]);
+          const weight = Number(r[2]);
+          if (!date || Number.isNaN(weight) || weight <= 0) return null;
+          return { date, weight, notes: String(r[5] || "") };
+        }).filter(Boolean).sort((a, b) => a.date.localeCompare(b.date));
+      }
+
+      function renderTables() {
+        const dRev = [...state.daily].reverse();
+        const fmtDaily = d => `<tr><td>${d.date}</td><td><strong>${d.low}–${d.high}</strong></td><td>${d.avg === "" ? "—" : d.avg}</td><td>${d.min}–${d.max}</td><td>${d.status}</td><td>${d.notes}</td></tr>`;
+        document.getElementById("tDaily").innerHTML = dRev.slice(0, 15).map(fmtDaily).join("") || `<tr><td colspan="6">אין נתונים</td></tr>`;
+        document.getElementById("hDaily").innerHTML = dRev.map(fmtDaily).join("") || `<tr><td colspan="6">אין נתונים</td></tr>`;
+
+        const wRev = [...state.weight].reverse();
+        const fmtW = w => `<tr><td>${w.date}</td><td><strong>${w.weight}</strong></td><td>${w.notes}</td></tr>`;
+        document.getElementById("tWeight").innerHTML = wRev.slice(0, 15).map(fmtW).join("") || `<tr><td colspan="3">אין נתונים</td></tr>`;
+        document.getElementById("hWeight").innerHTML = wRev.map(fmtW).join("") || `<tr><td colspan="3">אין נתונים</td></tr>`;
+      }
+
+      function drawCharts() {
+        if (typeof window.Chart === "undefined") {
+          log("Chart.js לא נטען");
+          return;
+        }
+        try {
+          const labels = state.daily.map(d => d.date);
+          const highs = state.daily.map(d => d.high);
+          const lows = state.daily.map(d => d.low);
+          const avgs = state.daily.map(d => (d.avg === "" ? null : Number(d.avg)));
+
+          if (chartCal) chartCal.destroy();
+          chartCal = new Chart(document.getElementById("cCal"), {
+            type: "line",
+            data: {
+              labels,
+              datasets: [
+                { label: "מקסימום", data: highs, borderColor: "#f87171", borderDash: [4, 4], fill: "+1", backgroundColor: "rgba(248,113,113,0.14)", pointRadius: 2 },
+                { label: "מינימום", data: lows, borderColor: "#34d399", borderDash: [4, 4], fill: false, pointRadius: 2 },
+                { label: "ממוצע (גיליון)", data: avgs, borderColor: "#60a5fa", borderWidth: 2.5, pointRadius: 3, spanGaps: true },
+                { label: "יעד מקס'", data: state.daily.map(d => d.max), borderColor: "#94a3b8", borderWidth: 1, pointRadius: 0 },
+                { label: "יעד מינ'", data: state.daily.map(d => d.min), borderColor: "#94a3b8", borderWidth: 1, pointRadius: 0 }
+              ]
+            },
+            options: { responsive: true, interaction: { mode: "index", intersect: false } }
+          });
+
+          if (chartW) chartW.destroy();
+          chartW = new Chart(document.getElementById("cWeight"), {
+            type: "line",
+            data: {
+              labels: state.weight.map(w => w.date),
+              datasets: [
+                { label: 'משקל (ק"ג)', data: state.weight.map(w => w.weight), borderColor: "#10b981", borderWidth: 2 }
+              ]
+            },
+            options: { responsive: true, interaction: { mode: "index", intersect: false } }
+          });
+        } catch (err) {
+          log("ERR Chart: " + err.message);
+        }
+      }
+
+      async function syncAll() {
+        try {
+          setMsg("מסנכרן...");
+          const [dRows, wRows] = await Promise.all([apiGet("daily"), apiGet("weight")]);
+          state.daily = parseDaily(dRows);
+          state.weight = parseWeight(wRows);
+          renderTables();
+          drawCharts();
+          setMsg(`סונכרן: ${state.daily.length} ימים, ${state.weight.length} שקילות`, "ok");
+          log(`OK GET daily=${state.daily.length}, weight=${state.weight.length}`);
+        } catch (e) {
+          setMsg("שגיאת סנכרון: " + e.message, "err");
+          log("ERR GET: " + e.message);
+        }
+      }
+
+      document.addEventListener("click", async (ev) => {
+        const tabBtn = ev.target.closest(".tab");
+        if (tabBtn) {
+          openTab(tabBtn.dataset.tab);
+          return;
+        }
+        const btn = ev.target.closest("button[data-action]");
+        if (!btn) return;
+        const action = btn.dataset.action;
+
+        if (action === "sync") {
+          await syncAll();
+        } else if (action === "save-daily") {
+          const date = document.getElementById("dDate").value;
+          const lowRaw = document.getElementById("dLow").value;
+          const highRaw = document.getElementById("dHigh").value;
+          if (!date || (lowRaw === "" && highRaw === "")) return setMsg("הזן תאריך ומינימום/מקסימום קלוריות", "err");
+          const low = lowRaw !== "" ? Number(lowRaw) : Number(highRaw);
+          const high = highRaw !== "" ? Number(highRaw) : Number(lowRaw);
+          try {
+            const res = await apiPost({
+              sheet: "daily",
+              date,
+              low: Math.min(low, high),
+              high: Math.max(low, high),
+              targetMin: Number(document.getElementById("dMin").value || 1850),
+              targetMax: Number(document.getElementById("dMax").value || 1950),
+              status: document.getElementById("dStatus").value.trim(),
+              notes: document.getElementById("dNotes").value.trim()
+            });
+            log("POST daily OK row=" + res.row);
+            await syncAll();
+            setMsg(`נשמר יום (שורה ${res.row})`, "ok");
+          } catch (e) {
+            setMsg("שגיאה בשמירת יום: " + e.message, "err");
+            log("ERR POST daily: " + e.message);
+          }
+        } else if (action === "save-weight") {
+          const date = document.getElementById("wDate").value;
+          const weight = Number(document.getElementById("wVal").value);
+          if (!date || !weight) return setMsg("הזן תאריך ומשקל", "err");
+          try {
+            const res = await apiPost({
+              sheet: "weight",
+              date,
+              weight,
+              notes: document.getElementById("wNotes").value.trim()
+            });
+            log("POST weight OK row=" + res.row);
+            await syncAll();
+            setMsg(`נשמרה שקילה (שורה ${res.row})`, "ok");
+          } catch (e) {
+            setMsg("שגיאה בשמירת שקילה: " + e.message, "err");
+            log("ERR POST weight: " + e.message);
+          }
+        } else if (action === "save-url") {
+          localStorage.setItem(URL_KEY, document.getElementById("urlInput").value.trim());
+          setMsg("הכתובת נשמרה", "ok");
+          await syncAll();
+        } else if (action === "reset-url") {
+          localStorage.removeItem(URL_KEY);
+          document.getElementById("urlInput").value = DEFAULT_URL;
+          setMsg("הכתובת אופסה", "ok");
+          await syncAll();
+        }
       });
-      const txt = await res.text();
-      let data;
-      try { data = JSON.parse(txt); } catch { throw new Error("POST לא החזיר JSON: " + txt.slice(0, 120)); }
-      if (!data.ok) throw new Error(data.error || "POST נכשל");
-      return data;
-    }
 
-    function parseDaily(rows) {
-      if (!Array.isArray(rows) || rows.length < 2) return [];
-      return rows.slice(1).map(r => {
-        const date = normDate(r[0]);
-        if (!date) return null;
-        const low = Number(r[1] || 0), midRaw = Number(r[2] || 0), high = Number(r[3] || 0);
-        const minVal = low || high || midRaw || 0;
-        const maxVal = Math.max(high || 0, low || 0, midRaw || 0);
-        const mid = midRaw || (minVal && maxVal ? Math.round((minVal + maxVal) / 2) : (minVal || maxVal));
-        return {
-          date, low: minVal
+      document.getElementById("dDate").value = today();
+      document.getElementById("wDate").value = today();
+      document.getElementById("urlInput").value = getUrl();
+      syncAll();
+    })();
+  </script>
+</body>
+</html>
