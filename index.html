@@ -306,3 +306,308 @@
       window.addEventListener("error", (ev) => {
         showBanner("שגיאת סקריפט בדף: " + (ev.message || "שגיאה לא ידועה"), "err");
       });
+
+      function applyTheme(theme) {
+        const next = theme === "light" ? "light" : "dark";
+        document.documentElement.setAttribute("data-theme", next);
+        localStorage.setItem(STORAGE_THEME_KEY, next);
+        const btn = document.getElementById("themeToggleBtn");
+        if (btn) btn.textContent = next === "dark" ? "מצב בהיר" : "מצב כהה";
+        renderCharts();
+      }
+
+      function getWebAppUrl() {
+        return (localStorage.getItem(STORAGE_URL_KEY) || DEFAULT_WEB_APP_URL).trim();
+      }
+
+      function todayIso() {
+        const d = new Date();
+        const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+        return local.toISOString().slice(0, 10);
+      }
+
+      function normalizeDate(val) {
+        if (!val) return "";
+        const s = String(val).trim();
+        if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+        const m = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+        if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+        const d = new Date(s);
+        if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+        return s;
+      }
+
+      function saveCache() {
+        try { localStorage.setItem(STORAGE_CACHE_KEY, JSON.stringify(state)); } catch (_) {}
+      }
+
+      function loadCache() {
+        try {
+          const raw = localStorage.getItem(STORAGE_CACHE_KEY);
+          if (!raw) return;
+          const p = JSON.parse(raw);
+          state.daily = Array.isArray(p.daily) ? p.daily : [];
+          state.weight = Array.isArray(p.weight) ? p.weight : [];
+        } catch (_) {}
+      }
+
+      function parseDailyRows(rows) {
+        if (!Array.isArray(rows) || rows.length <= 1) return [];
+        const out = [];
+        for (let i = 1; i < rows.length; i++) {
+          const r = rows[i];
+          const date = normalizeDate(r[0]);
+          if (!date) continue;
+          const low = Number(r[1] || 0);
+          const mid = Number(r[2] || 0);
+          const high = Number(r[3] || 0);
+          const total = mid || high || low || 0;
+          out.push({
+            date, low, mid, high, total,
+            targetMin: Number(r[4] || 1850),
+            targetMax: Number(r[5] || 1950),
+            normalMin: Number(r[6] || 2400),
+            normalMax: Number(r[7] || 2600),
+            status: String(r[8] || ""),
+            notes: String(r[9] || "")
+          });
+        }
+        return out.sort((a, b) => a.date.localeCompare(b.date));
+      }
+
+      function parseWeightRows(rows) {
+        if (!Array.isArray(rows) || rows.length < 8) return [];
+        const out = [];
+        for (let i = 7; i < rows.length; i++) {
+          const r = rows[i];
+          const date = normalizeDate(r[1]);
+          const weight = Number(r[2]);
+          if (!date || Number.isNaN(weight) || weight <= 0) continue;
+          out.push({ date, weight, notes: String(r[5] || "") });
+        }
+        return out.sort((a, b) => a.date.localeCompare(b.date));
+      }
+
+      async function fetchSheet(sheet) {
+        const res = await fetch(`${getWebAppUrl()}?sheet=${encodeURIComponent(sheet)}`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status} (${sheet})`);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || `שגיאה בקריאת ${sheet}`);
+        return data.rows || [];
+      }
+
+      async function postPayload(payload) {
+        const res = await fetch(getWebAppUrl(), {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload),
+          redirect: "follow"
+        });
+        const text = await res.text();
+        let data;
+        try { data = JSON.parse(text); } catch (_) {
+          throw new Error(`תגובה לא תקינה (${res.status}): ${text.slice(0, 160)}`);
+        }
+        if (!res.ok || !data.ok) throw new Error(data.error || `הכתיבה נכשלה (${res.status})`);
+        return data;
+      }
+
+      async function syncAll(silent = false) {
+        try {
+          if (!silent) showBanner("מסנכרן מול Google Sheets...", "info");
+          const [dailyRows, weightRows] = await Promise.all([fetchSheet("daily"), fetchSheet("weight")]);
+          state.daily = parseDailyRows(dailyRows);
+          state.weight = parseWeightRows(weightRows);
+          saveCache();
+          renderAll();
+          const now = new Date().toLocaleTimeString("he-IL");
+          document.getElementById("dailyLastSync").textContent = `סונכרן: ${now}`;
+          document.getElementById("weightLastSync").textContent = `סונכרן: ${now}`;
+          document.getElementById("syncDiagnostics").textContent =
+            `נטענו ${state.daily.length} ימים ו-${state.weight.length} שקילות.`;
+          if (!silent) showBanner("הסנכרון הושלם בהצלחה.", "ok");
+        } catch (err) {
+          showBanner("שגיאת סנכרון: " + err.message, "err");
+        }
+      }
+
+      function renderTables() {
+        const dailyRecent = [...state.daily].reverse().slice(0, 15);
+        document.getElementById("dailyTableBody").innerHTML = dailyRecent.map(d => `
+          <tr>
+            <td>${d.date}</td><td><strong>${d.total}</strong></td>
+            <td>${d.targetMin}–${d.targetMax}</td><td>${d.normalMin}–${d.normalMax}</td>
+            <td>${d.status}</td><td>${d.notes}</td>
+          </tr>
+        `).join("") || `<tr><td colspan="6" class="muted">אין רשומות</td></tr>`;
+
+        const weightRecent = [...state.weight].reverse().slice(0, 15).map((w, i, arr) => {
+          const prev = arr[i + 1];
+          const diff = prev ? (w.weight - prev.weight).toFixed(1) : "—";
+          const label = diff === "—" ? "—" : (Number(diff) > 0 ? `+${diff}` : diff);
+          return `<tr><td>${w.date}</td><td><strong>${w.weight}</strong></td><td>${label}</td><td>${w.notes}</td></tr>`;
+        });
+        document.getElementById("weightTableBody").innerHTML = weightRecent.join("") || `<tr><td colspan="4" class="muted">אין רשומות</td></tr>`;
+
+        document.getElementById("historyDailyBody").innerHTML = [...state.daily].reverse().map(d => `
+          <tr><td>${d.date}</td><td>${d.total}</td><td>${d.targetMin}–${d.targetMax}</td><td>${d.status}</td><td>${d.notes}</td></tr>
+        `).join("") || `<tr><td colspan="5" class="muted">אין רשומות</td></tr>`;
+
+        document.getElementById("historyWeightBody").innerHTML = [...state.weight].reverse().map(w => `
+          <tr><td>${w.date}</td><td>${w.weight}</td><td>${w.notes}</td></tr>
+        `).join("") || `<tr><td colspan="3" class="muted">אין רשומות</td></tr>`;
+      }
+
+      function renderCharts() {
+        const note = document.getElementById("chartsFallbackNote");
+        if (typeof window.Chart === "undefined") {
+          if (note) note.textContent = "Chart.js לא נטען (בדוק חסימת רשת/דפדפן). הטבלאות וההיסטוריה פעילות.";
+          return;
+        }
+        if (note) note.textContent = "";
+
+        const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+        const gridColor = isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.08)";
+        const tickColor = isDark ? "#cbd5e1" : "#374151";
+
+        const labels = state.daily.map(d => d.date);
+        const totals = state.daily.map(d => d.total);
+        const highs = state.daily.map(d => Math.max(d.high || d.total, d.total));
+        const lows = state.daily.map(d => {
+          const vals = [d.low, d.mid, d.high, d.total].filter(n => Number(n) > 0);
+          return vals.length ? Math.min(...vals) : 0;
+        });
+
+        if (calChart) calChart.destroy();
+        calChart = new Chart(document.getElementById("caloriesChart"), {
+          type: "line",
+          data: {
+            labels,
+            datasets: [
+              { label: "גבוה", data: highs, borderColor: "#f87171", backgroundColor: "rgba(248,113,113,0.14)", borderDash: [4, 4], fill: "+1", tension: 0.25, pointRadius: 2 },
+              { label: "נמוך", data: lows, borderColor: "#34d399", borderDash: [4, 4], fill: false, tension: 0.25, pointRadius: 2 },
+              { label: 'סה"כ יומי', data: totals, borderColor: "#60a5fa", backgroundColor: "#60a5fa", borderWidth: 2.5, tension: 0.25, pointRadius: 3 },
+              { label: "יעד מקס'", data: state.daily.map(d => d.targetMax), borderColor: "rgba(148,163,184,0.5)", borderWidth: 1, pointRadius: 0 },
+              { label: "יעד מינ'", data: state.daily.map(d => d.targetMin), borderColor: "rgba(148,163,184,0.5)", borderWidth: 1, pointRadius: 0 }
+            ]
+          },
+          options: {
+            responsive: true,
+            interaction: { mode: "index", intersect: false },
+            scales: { x: { ticks: { color: tickColor }, grid: { color: gridColor } }, y: { ticks: { color: tickColor }, grid: { color: gridColor } } },
+            plugins: { legend: { labels: { color: tickColor } } }
+          }
+        });
+
+        const wVals = state.weight.map(w => w.weight);
+        const wAvg = wVals.map((_, i) => {
+          const slice = wVals.slice(Math.max(0, i - 6), i + 1);
+          return Number((slice.reduce((a, b) => a + b, 0) / slice.length).toFixed(2));
+        });
+
+        if (wChart) wChart.destroy();
+        wChart = new Chart(document.getElementById("weightChart"), {
+          type: "line",
+          data: {
+            labels: state.weight.map(w => w.date),
+            datasets: [
+              { label: 'משקל (ק"ג)', data: wVals, borderColor: "#10b981", backgroundColor: "#10b981", borderWidth: 2, tension: 0.25 },
+              { label: "ממוצע נע (7)", data: wAvg, borderColor: "#f59e0b", borderDash: [5, 5], borderWidth: 2, pointRadius: 0, tension: 0.25 }
+            ]
+          },
+          options: {
+            responsive: true,
+            interaction: { mode: "index", intersect: false },
+            scales: { x: { ticks: { color: tickColor }, grid: { color: gridColor } }, y: { ticks: { color: tickColor }, grid: { color: gridColor } } },
+            plugins: { legend: { labels: { color: tickColor } } }
+          }
+        });
+      }
+
+      function renderAll() {
+        renderTables();
+        renderCharts();
+      }
+
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+          document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
+          btn.classList.add("active");
+          document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+          if (btn.dataset.tab === "charts") renderCharts();
+        });
+      });
+
+      document.getElementById("themeToggleBtn").addEventListener("click", () => {
+        const cur = document.documentElement.getAttribute("data-theme");
+        applyTheme(cur === "dark" ? "light" : "dark");
+      });
+
+      document.getElementById("saveDailyBtn").addEventListener("click", async () => {
+        const date = document.getElementById("dailyDate").value;
+        const total = Number(document.getElementById("dailyCalories").value);
+        if (!date || Number.isNaN(total) || total <= 0) return showBanner('נא להזין תאריך וסה"כ קלוריות תקין.', "err");
+        try {
+          showBanner("שומר יום...", "info");
+          const res = await postPayload({
+            sheet: "daily", date, low: total, mid: total, high: total,
+            targetMin: Number(document.getElementById("dailyTargetMin").value || 1850),
+            targetMax: Number(document.getElementById("dailyTargetMax").value || 1950),
+            normalMin: Number(document.getElementById("dailyNormalMin").value || 2400),
+            normalMax: Number(document.getElementById("dailyNormalMax").value || 2600),
+            status: document.getElementById("dailyStatus").value.trim(),
+            notes: document.getElementById("dailyNotes").value.trim()
+          });
+          await syncAll(true);
+          showBanner(`היום נשמר ב-Sheets (שורה ${res.row}).`, "ok");
+        } catch (err) {
+          showBanner("שגיאה בשמירת יום: " + err.message, "err");
+        }
+      });
+
+      document.getElementById("saveWeightBtn").addEventListener("click", async () => {
+        const date = document.getElementById("weightDate").value;
+        const weight = Number(document.getElementById("weightVal").value);
+        const notes = document.getElementById("weightNotes").value.trim();
+        if (!date || Number.isNaN(weight) || weight <= 0) return showBanner("נא להזין תאריך ומשקל תקין.", "err");
+        try {
+          showBanner("שומר שקילה...", "info");
+          const res = await postPayload({ sheet: "weight", date, weight, notes });
+          await syncAll(true);
+          showBanner(`השקילה נשמרה ב-Sheets (שורה ${res.row}).`, "ok");
+        } catch (err) {
+          showBanner("שגיאה בשמירת שקילה: " + err.message, "err");
+        }
+      });
+
+      document.getElementById("refreshDailyBtn").addEventListener("click", () => syncAll(false));
+      document.getElementById("refreshWeightBtn").addEventListener("click", () => syncAll(false));
+      document.getElementById("syncAllBtn").addEventListener("click", () => syncAll(false));
+
+      document.getElementById("saveUrlBtn").addEventListener("click", () => {
+        const val = document.getElementById("webAppUrlInput").value.trim();
+        if (!val.startsWith("https://script.google.com/macros/s/")) return showBanner("כתובת לא תקינה.", "err");
+        localStorage.setItem(STORAGE_URL_KEY, val);
+        showBanner("הכתובת נשמרה.", "ok");
+        syncAll(true);
+      });
+
+      document.getElementById("resetUrlBtn").addEventListener("click", () => {
+        localStorage.removeItem(STORAGE_URL_KEY);
+        document.getElementById("webAppUrlInput").value = DEFAULT_WEB_APP_URL;
+        showBanner("הכתובת אופסה לברירת המחדל.", "info");
+        syncAll(true);
+      });
+
+      document.getElementById("dailyDate").value = todayIso();
+      document.getElementById("weightDate").value = todayIso();
+      document.getElementById("webAppUrlInput").value = getWebAppUrl();
+      loadCache();
+      applyTheme(localStorage.getItem(STORAGE_THEME_KEY) || "dark");
+      renderAll();
+      syncAll(true);
+    })();
+  </script>
+</body>
+</html>
