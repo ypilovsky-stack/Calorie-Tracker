@@ -1,20 +1,47 @@
 <!DOCTYPE html>
-<html lang="he" dir="rtl">
+<html lang="he" dir="rtl" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>מעקב תזונה ומשקל</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
-    :root {
-      --bg: #f6f7f9;
+    :root[data-theme="dark"] {
+      --bg: #0b0f17;
+      --card: #131a26;
+      --card-2: #182132;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --ok-bg: #062e22;
+      --ok-text: #6ee7b7;
+      --ok-border: #047857;
+      --err-bg: #3b0d14;
+      --err-text: #fda4af;
+      --err-border: #be123c;
+      --info-bg: #0f2342;
+      --info-text: #93c5fd;
+      --info-border: #1d4ed8;
+      --border: #263248;
+    }
+    :root[data-theme="light"] {
+      --bg: #f3f4f6;
       --card: #ffffff;
-      --text: #1f2937;
+      --card-2: #f9fafb;
+      --text: #111827;
       --muted: #6b7280;
       --primary: #2563eb;
       --primary-hover: #1d4ed8;
-      --ok: #059669;
-      --err: #dc2626;
+      --ok-bg: #ecfdf5;
+      --ok-text: #065f46;
+      --ok-border: #a7f3d0;
+      --err-bg: #fef2f2;
+      --err-text: #991b1b;
+      --err-border: #fecaca;
+      --info-bg: #eff6ff;
+      --info-text: #1e40af;
+      --info-border: #bfdbfe;
       --border: #e5e7eb;
     }
     * { box-sizing: border-box; }
@@ -28,69 +55,70 @@
     header {
       background: var(--card);
       border-bottom: 1px solid var(--border);
-      padding: 14px 20px;
+      padding: 12px 18px;
       display: flex;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 10px;
       align-items: center;
       justify-content: space-between;
       position: sticky;
       top: 0;
-      z-index: 10;
+      z-index: 20;
     }
-    .brand { font-weight: 700; font-size: 1.15rem; }
-    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .brand { font-weight: 700; font-size: 1.1rem; }
+    .header-right { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
     .tab-btn {
       border: 1px solid var(--border);
-      background: var(--card);
+      background: var(--card-2);
       color: var(--text);
-      padding: 8px 14px;
+      padding: 8px 13px;
       border-radius: 8px;
       cursor: pointer;
       font-weight: 600;
+      font-size: 0.92rem;
     }
     .tab-btn.active {
       background: var(--primary);
       color: #fff;
       border-color: var(--primary);
     }
-    main { max-width: 1120px; margin: 20px auto; padding: 0 16px 40px; }
+    main { max-width: 1140px; margin: 18px auto; padding: 0 14px 48px; }
     .banner {
-      padding: 10px 14px;
-      border-radius: 8px;
-      margin-bottom: 16px;
-      font-size: 0.95rem;
+      padding: 11px 14px;
+      border-radius: 10px;
+      margin-bottom: 14px;
+      font-size: 0.94rem;
       display: none;
       border: 1px solid transparent;
     }
     .banner.show { display: block; }
-    .banner.ok { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
-    .banner.err { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
-    .banner.info { background: #eff6ff; color: #1e40af; border-color: #bfdbfe; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .banner.ok { background: var(--ok-bg); color: var(--ok-text); border-color: var(--ok-border); }
+    .banner.err { background: var(--err-bg); color: var(--err-text); border-color: var(--err-border); }
+    .banner.info { background: var(--info-bg); color: var(--info-text); border-color: var(--info-border); }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 18px;
-      margin-bottom: 16px;
+      padding: 16px;
+      margin-bottom: 14px;
     }
-    h2 { margin: 0 0 14px; font-size: 1.08rem; }
+    h2 { margin: 0 0 12px; font-size: 1.06rem; }
     .form-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-      gap: 12px;
+      gap: 10px;
     }
-    label { display: flex; flex-direction: column; gap: 4px; font-size: 0.88rem; color: var(--muted); }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--muted); }
     input, select, textarea {
       padding: 9px 10px;
       border: 1px solid var(--border);
       border-radius: 8px;
       font-size: 0.95rem;
       color: var(--text);
-      background: #fff;
+      background: var(--card-2);
     }
-    .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; align-items: center; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
     button.primary {
       background: var(--primary);
       color: #fff;
@@ -102,10 +130,10 @@
     }
     button.primary:hover { background: var(--primary-hover); }
     button.secondary {
-      background: #fff;
+      background: var(--card-2);
       color: var(--text);
       border: 1px solid var(--border);
-      padding: 10px 14px;
+      padding: 9px 13px;
       border-radius: 8px;
       font-weight: 600;
       cursor: pointer;
@@ -113,50 +141,168 @@
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
     th, td { border-bottom: 1px solid var(--border); padding: 8px 10px; text-align: right; white-space: nowrap; }
-    th { background: #f9fafb; color: var(--muted); font-weight: 600; }
+    th { background: var(--card-2); color: var(--muted); font-weight: 600; }
     .section { display: none; }
     .section.active { display: block; }
-    .muted { color: var(--muted); font-size: 0.88rem; }
-    canvas { max-height: 360px; }
+    .muted { color: var(--muted); font-size: 0.86rem; }
+    .chart-box { position: relative; min-height: 290px; }
+    canvas { width: 100% !important; max-height: 360px; }
   </style>
 </head>
 <body>
   <header>
     <div class="brand">מעקב תזונה ומשקל</div>
-    <nav class="tabs">
-      <button class="tab-btn active" data-tab="daily">מעקב יומי</button>
-      <button class="tab-btn" data-tab="weight">מעקב משקל</button>
-      <button class="tab-btn" data-tab="charts">גרפים</button>
-      <button class="tab-btn" data-tab="history">היסטוריה</button>
-      <button class="tab-btn" data-tab="sync">סנכרון</button>
-    </nav>
+    <div class="header-right">
+      <nav class="tabs" id="mainTabs">
+        <button type="button" class="tab-btn active" data-tab="daily">מעקב יומי</button>
+        <button type="button" class="tab-btn" data-tab="weight">מעקב משקל</button>
+        <button type="button" class="tab-btn" data-tab="charts">גרפים</button>
+        <button type="button" class="tab-btn" data-tab="history">היסטוריה</button>
+        <button type="button" class="tab-btn" data-tab="sync">סנכרון</button>
+      </nav>
+      <button type="button" class="secondary" id="themeToggleBtn">מצב בהיר</button>
+    </div>
   </header>
 
   <main>
     <div id="statusBanner" class="banner info"></div>
 
-    <!-- מעקב יומי -->
     <section id="tab-daily" class="section active">
       <div class="card">
-        <h2>הזנת סיכום קלורי יומי (סה"כ יומי)</h2>
+        <h2>מעקב קלורי יומי (סה"כ יומי)</h2>
         <div class="form-grid">
-          <label>תאריך
-            <input type="date" id="dailyDate" />
+          <label>תאריך <input type="date" id="dailyDate" /></label>
+          <label>סה"כ קלוריות יומי <input type="number" id="dailyCalories" min="0" step="10" placeholder="למשל 1900" /></label>
+          <label>יעד מינימום <input type="number" id="dailyTargetMin" value="1850" /></label>
+          <label>יעד מקסימום <input type="number" id="dailyTargetMax" value="1950" /></label>
+          <label>טווח רגיל מינימום <input type="number" id="dailyNormalMin" value="2400" /></label>
+          <label>טווח רגיל מקסימום <input type="number" id="dailyNormalMax" value="2600" /></label>
+          <label>סטטוס <input type="text" id="dailyStatus" placeholder="למשל: בתוך היעד" /></label>
+          <label>הערות <input type="text" id="dailyNotes" placeholder="הערות קצרות" /></label>
+        </div>
+        <div class="actions">
+          <button type="button" class="primary" id="saveDailyBtn">שמור וסנכרן יום</button>
+          <button type="button" class="secondary" id="refreshDailyBtn">רענן מ-Sheets</button>
+          <span class="muted" id="dailyLastSync"></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>רשומות אחרונות — מעקב יומי</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>תאריך</th><th>קלוריות</th><th>יעד</th><th>רגיל</th><th>סטטוס</th><th>הערות</th>
+              </tr>
+            </thead>
+            <tbody id="dailyTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-weight" class="section">
+      <div class="card">
+        <h2>הזנת שקילה</h2>
+        <div class="form-grid">
+          <label>תאריך <input type="date" id="weightDate" /></label>
+          <label>משקל (ק"ג) <input type="number" id="weightVal" step="0.1" min="30" max="250" placeholder="למשל 101.5" /></label>
+          <label>הערות <input type="text" id="weightNotes" placeholder="הערות שקילה" /></label>
+        </div>
+        <div class="actions">
+          <button type="button" class="primary" id="saveWeightBtn">שמור וסנכרן שקילה</button>
+          <button type="button" class="secondary" id="refreshWeightBtn">רענן מ-Sheets</button>
+          <span class="muted" id="weightLastSync"></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>רשומות אחרונות — מעקב משקל</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>תאריך</th><th>משקל (ק"ג)</th><th>שינוי מהקודם</th><th>הערות</th></tr>
+            </thead>
+            <tbody id="weightTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-charts" class="section">
+      <div class="card">
+        <h2>גרף קלוריות יומי (סה"כ + טווח גבוה / נמוך לכל נקודה)</h2>
+        <div class="chart-box"><canvas id="caloriesChart"></canvas></div>
+        <p class="muted" id="chartsFallbackNote"></p>
+      </div>
+      <div class="card">
+        <h2>גרף משקל ומגמה</h2>
+        <div class="chart-box"><canvas id="weightChart"></canvas></div>
+      </div>
+    </section>
+
+    <section id="tab-history" class="section">
+      <div class="card">
+        <h2>היסטוריה מלאה — מעקב יומי</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>תאריך</th><th>סה"כ</th><th>יעד</th><th>סטטוס</th><th>הערות</th></tr>
+            </thead>
+            <tbody id="historyDailyBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h2>היסטוריה מלאה — מעקב משקל</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>תאריך</th><th>משקל</th><th>הערות</th></tr>
+            </thead>
+            <tbody id="historyWeightBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-sync" class="section">
+      <div class="card">
+        <h2>הגדרות סנכרון Google Sheets</h2>
+        <div class="form-grid">
+          <label style="grid-column: 1 / -1;">כתובת Web App URL
+            <input type="url" id="webAppUrlInput" />
           </label>
-          <label>סה"כ קלוריות יומי
-            <input type="number" id="dailyCalories" min="0" step="10" placeholder="למשל 1900" />
-          </label>
-          <label>יעד מינימום
-            <input type="number" id="dailyTargetMin" value="1850" />
-          </label>
-          <label>יעד מקסימום
-            <input type="number" id="dailyTargetMax" value="1950" />
-          </label>
-          <label>טווח רגיל מינימום
-            <input type="number" id="dailyNormalMin" value="2400" />
-          </label>
-          <label>טווח רגיל מקסימום
-            <input type="number" id="dailyNormalMax" value="2600" />
-          </label>
-          <label>סטטוס
-            <input
+        </div>
+        <div class="actions">
+          <button type="button" class="primary" id="saveUrlBtn">שמור כתובת</button>
+          <button type="button" class="secondary" id="syncAllBtn">סנכרן הכל עכשיו</button>
+          <button type="button" class="secondary" id="resetUrlBtn">אפס לברירת מחדל</button>
+        </div>
+        <p class="muted" id="syncDiagnostics" style="margin-top: 12px;"></p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const DEFAULT_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzqJQCbvrd36Ew5gyOOh3k4WPHGj6Nr1aYMWhip-WPerKGDVAn57fqRxEZ4D_4ogEfd/exec";
+      const STORAGE_URL_KEY = "tracker_web_app_url_v1";
+      const STORAGE_CACHE_KEY = "tracker_cache_v1";
+      const STORAGE_THEME_KEY = "tracker_theme_v1";
+
+      const state = { daily: [], weight: [] };
+      let calChart = null;
+      let wChart = null;
+
+      function showBanner(msg, type = "info") {
+        const el = document.getElementById("statusBanner");
+        if (!el) return;
+        el.textContent = msg;
+        el.className = "banner show " + type;
+      }
+
+      window.addEventListener("error", (ev) => {
+        showBanner("שגיאת סקריפט בדף: " + (ev.message || "שגיאה לא ידועה"), "err");
+      });
