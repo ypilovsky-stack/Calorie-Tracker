@@ -123,10 +123,11 @@
 
     <section id="tab-daily" class="section active">
       <div class="card">
-        <h3>מעקב קלורי יומי</h3>
+        <h3>מעקב קלורי יומי (מינימום / מקסימום)</h3>
         <div class="grid">
           <label>תאריך <input type="date" id="dDate" /></label>
-          <label>סה"כ קלוריות <input type="number" id="dCal" placeholder="1900" /></label>
+          <label>קלוריות מינימום <input type="number" id="dLow" placeholder="1850" /></label>
+          <label>קלוריות מקסימום <input type="number" id="dHigh" placeholder="1950" /></label>
           <label>יעד מינימום <input type="number" id="dMin" value="1850" /></label>
           <label>יעד מקסימום <input type="number" id="dMax" value="1950" /></label>
           <label>סטטוס <input type="text" id="dStatus" placeholder="בתוך היעד" /></label>
@@ -139,7 +140,7 @@
       </div>
       <div class="card">
         <h3>רשומות יומיות אחרונות</h3>
-        <div class="wrap"><table><thead><tr><th>תאריך</th><th>קלוריות</th><th>יעד</th><th>סטטוס</th><th>הערות</th></tr></thead><tbody id="tDaily"></tbody></table></div>
+        <div class="wrap"><table><thead><tr><th>תאריך</th><th>טווח (מינ'–מקס')</th><th>אמצע</th><th>יעד</th><th>סטטוס</th><th>הערות</th></tr></thead><tbody id="tDaily"></tbody></table></div>
       </div>
     </section>
 
@@ -164,7 +165,7 @@
 
     <section id="tab-charts" class="section">
       <div class="card">
-        <h3>גרף קלוריות (סה"כ + טווח גבוה/נמוך לכל נקודה)</h3>
+        <h3>גרף קלוריות (מינימום / מקסימום / אמצע לכל נקודה)</h3>
         <canvas id="cCal"></canvas>
       </div>
       <div class="card">
@@ -176,7 +177,7 @@
     <section id="tab-history" class="section">
       <div class="card">
         <h3>היסטוריה — מעקב יומי</h3>
-        <div class="wrap"><table><thead><tr><th>תאריך</th><th>קלוריות</th><th>יעד</th><th>סטטוס</th><th>הערות</th></tr></thead><tbody id="hDaily"></tbody></table></div>
+        <div class="wrap"><table><thead><tr><th>תאריך</th><th>טווח (מינ'–מקס')</th><th>אמצע</th><th>יעד</th><th>סטטוס</th><th>הערות</th></tr></thead><tbody id="hDaily"></tbody></table></div>
       </div>
       <div class="card">
         <h3>היסטוריה — מעקב משקל</h3>
@@ -272,10 +273,12 @@
       return rows.slice(1).map(r => {
         const date = normDate(r[0]);
         if (!date) return null;
-        const low = Number(r[1] || 0), mid = Number(r[2] || 0), high = Number(r[3] || 0);
-        const total = mid || high || low || 0;
+        const low = Number(r[1] || 0), midRaw = Number(r[2] || 0), high = Number(r[3] || 0);
+        const minVal = low || high || midRaw || 0;
+        const maxVal = Math.max(high || 0, low || 0, midRaw || 0);
+        const mid = midRaw || (minVal && maxVal ? Math.round((minVal + maxVal) / 2) : (minVal || maxVal));
         return {
-          date, low, mid, high, total,
+          date, low: minVal, mid, high: maxVal,
           min: Number(r[4] || 1850), max: Number(r[5] || 1950),
           status: String(r[8] || ""), notes: String(r[9] || "")
         };
@@ -294,14 +297,14 @@
 
     function renderTables() {
       const dRev = [...state.daily].reverse();
-      const dRows = dRev.map(d => `<tr><td>${d.date}</td><td><strong>${d.total}</strong></td><td>${d.min}–${d.max}</td><td>${d.status}</td><td>${d.notes}</td></tr>`).join("") || `<tr><td colspan="5">אין נתונים</td></tr>`;
-      document.getElementById("tDaily").innerHTML = dRev.slice(0,15).map(d => `<tr><td>${d.date}</td><td><strong>${d.total}</strong></td><td>${d.min}–${d.max}</td><td>${d.status}</td><td>${d.notes}</td></tr>`).join("") || `<tr><td colspan="5">אין נתונים</td></tr>`;
-      document.getElementById("hDaily").innerHTML = dRows;
+      const fmtDaily = d => `<tr><td>${d.date}</td><td><strong>${d.low}–${d.high}</strong></td><td>${d.mid}</td><td>${d.min}–${d.max}</td><td>${d.status}</td><td>${d.notes}</td></tr>`;
+      document.getElementById("tDaily").innerHTML = dRev.slice(0,15).map(fmtDaily).join("") || `<tr><td colspan="6">אין נתונים</td></tr>`;
+      document.getElementById("hDaily").innerHTML = dRev.map(fmtDaily).join("") || `<tr><td colspan="6">אין נתונים</td></tr>`;
 
       const wRev = [...state.weight].reverse();
-      const wRows = wRev.map(w => `<tr><td>${w.date}</td><td><strong>${w.weight}</strong></td><td>${w.notes}</td></tr>`).join("") || `<tr><td colspan="3">אין נתונים</td></tr>`;
-      document.getElementById("tWeight").innerHTML = wRev.slice(0,15).map(w => `<tr><td>${w.date}</td><td><strong>${w.weight}</strong></td><td>${w.notes}</td></tr>`).join("") || `<tr><td colspan="3">אין נתונים</td></tr>`;
-      document.getElementById("hWeight").innerHTML = wRows;
+      const fmtW = w => `<tr><td>${w.date}</td><td><strong>${w.weight}</strong></td><td>${w.notes}</td></tr>`;
+      document.getElementById("tWeight").innerHTML = wRev.slice(0,15).map(fmtW).join("") || `<tr><td colspan="3">אין נתונים</td></tr>`;
+      document.getElementById("hWeight").innerHTML = wRev.map(fmtW).join("") || `<tr><td colspan="3">אין נתונים</td></tr>`;
     }
 
     function drawCharts() {
@@ -310,12 +313,9 @@
         return;
       }
       const labels = state.daily.map(d => d.date);
-      const totals = state.daily.map(d => d.total);
-      const highs = state.daily.map(d => Math.max(d.high || d.total, d.total));
-      const lows = state.daily.map(d => {
-        const arr = [d.low, d.mid, d.high, d.total].filter(n => Number(n) > 0);
-        return arr.length ? Math.min(...arr) : 0;
-      });
+      const highs = state.daily.map(d => d.high);
+      const lows = state.daily.map(d => d.low);
+      const mids = state.daily.map(d => d.mid);
 
       if (chartCal) chartCal.destroy();
       chartCal = new Chart(document.getElementById("cCal"), {
@@ -323,6 +323,111 @@
         data: {
           labels,
           datasets: [
-            { label: "גבוה", data: highs, borderColor: "#f87171", borderDash: [4,4], fill: "+1", backgroundColor: "rgba(248,113,113,0.14)", pointRadius: 2 },
-            { label: "נמוך", data: lows, borderColor: "#34d399", borderDash: [4,4], fill: false, pointRadius: 2 },
-            { label: 'סה"כ',
+            { label: "מקסימום", data: highs, borderColor: "#f87171", borderDash: [4,4], fill: "+1", backgroundColor: "rgba(248,113,113,0.14)", pointRadius: 2 },
+            { label: "מינימום", data: lows, borderColor: "#34d399", borderDash: [4,4], fill: false, pointRadius: 2 },
+            { label: "אמצע", data: mids, borderColor: "#60a5fa", borderWidth: 2.5, pointRadius: 3 },
+            { label: "יעד מקס'", data: state.daily.map(d => d.max), borderColor: "#94a3b8", borderWidth: 1, pointRadius: 0 },
+            { label: "יעד מינ'", data: state.daily.map(d => d.min), borderColor: "#94a3b8", borderWidth: 1, pointRadius: 0 }
+          ]
+        },
+        options: { responsive: true, interaction: { mode: "index", intersect: false } }
+      });
+
+      if (chartW) chartW.destroy();
+      chartW = new Chart(document.getElementById("cWeight"), {
+        type: "line",
+        data: {
+          labels: state.weight.map(w => w.date),
+          datasets: [
+            { label: 'משקל (ק"ג)', data: state.weight.map(w => w.weight), borderColor: "#10b981", borderWidth: 2 }
+          ]
+        },
+        options: { responsive: true, interaction: { mode: "index", intersect: false } }
+      });
+    }
+
+    async function syncAll() {
+      try {
+        setMsg("מסנכרן...");
+        const [dRows, wRows] = await Promise.all([apiGet("daily"), apiGet("weight")]);
+        state.daily = parseDaily(dRows);
+        state.weight = parseWeight(wRows);
+        renderTables();
+        drawCharts();
+        setMsg(`סונכרן: ${state.daily.length} ימים, ${state.weight.length} שקילות`, "ok");
+        log(`OK GET daily=${state.daily.length}, weight=${state.weight.length}`);
+      } catch (e) {
+        setMsg("שגיאת סנכרון: " + e.message, "err");
+        log("ERR GET: " + e.message);
+      }
+    }
+
+    document.getElementById("btnSaveDaily").addEventListener("click", async () => {
+      const date = document.getElementById("dDate").value;
+      const lowRaw = document.getElementById("dLow").value;
+      const highRaw = document.getElementById("dHigh").value;
+      const low = lowRaw !== "" ? Number(lowRaw) : Number(highRaw);
+      const high = highRaw !== "" ? Number(highRaw) : Number(lowRaw);
+      if (!date || Number.isNaN(low) || Number.isNaN(high) || (low <= 0 && high <= 0)) {
+        return setMsg("הזן תאריך ומינימום/מקסימום קלוריות", "err");
+      }
+      const minVal = Math.min(low, high);
+      const maxVal = Math.max(low, high);
+      const mid = Math.round((minVal + maxVal) / 2);
+      try {
+        const minTarget = Number(document.getElementById("dMin").value || 1850);
+        const maxTarget = Number(document.getElementById("dMax").value || 1950);
+        const res = await apiPost({
+          sheet: "daily", date, low: minVal, mid, high: maxVal,
+          targetMin: minTarget, targetMax: maxTarget,
+          status: document.getElementById("dStatus").value.trim(),
+          notes: document.getElementById("dNotes").value.trim()
+        });
+        log("POST daily OK row=" + res.row);
+        await syncAll();
+        setMsg(`נשמר יום (שורה ${res.row})`, "ok");
+      } catch (e) {
+        setMsg("שגיאה בשמירת יום: " + e.message, "err");
+        log("ERR POST daily: " + e.message);
+      }
+    });
+
+    document.getElementById("btnSaveWeight").addEventListener("click", async () => {
+      const date = document.getElementById("wDate").value;
+      const weight = Number(document.getElementById("wVal").value);
+      if (!date || !weight) return setMsg("הזן תאריך ומשקל", "err");
+      try {
+        const res = await apiPost({
+          sheet: "weight", date, weight, notes: document.getElementById("wNotes").value.trim()
+        });
+        log("POST weight OK row=" + res.row);
+        await syncAll();
+        setMsg(`נשמרה שקילה (שורה ${res.row})`, "ok");
+      } catch (e) {
+        setMsg("שגיאה בשמירת שקילה: " + e.message, "err");
+        log("ERR POST weight: " + e.message);
+      }
+    });
+
+    document.getElementById("btnReloadDaily").addEventListener("click", syncAll);
+    document.getElementById("btnReloadWeight").addEventListener("click", syncAll);
+    document.getElementById("btnSyncNow").addEventListener("click", syncAll);
+    document.getElementById("btnSaveUrl").addEventListener("click", () => {
+      localStorage.setItem(URL_KEY, document.getElementById("urlInput").value.trim());
+      setMsg("הכתובת נשמרה", "ok");
+      syncAll();
+    });
+    document.getElementById("btnResetUrl").addEventListener("click", () => {
+      localStorage.removeItem(URL_KEY);
+      document.getElementById("urlInput").value = DEFAULT_URL;
+      setMsg("הכתובת אופסה", "ok");
+      syncAll();
+    });
+
+    document.getElementById("dDate").value = today();
+    document.getElementById("wDate").value = today();
+    document.getElementById("urlInput").value = getUrl();
+    syncAll();
+  </script>
+</body>
+</html>
