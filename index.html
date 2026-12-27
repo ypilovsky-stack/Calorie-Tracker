@@ -3,66 +3,32 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>מעקב תזונה יומי — Web App</title>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <title>מעקב תזונה ומשקל</title>
   <style>
     :root {
-      --bg: #0f141c;
-      --card: #161d28;
-      --card-2: #1c2533;
-      --ink: #e8eef6;
-      --muted: #9aa7b8;
-      --primary: #5b8fd9;
-      --primary-ink: #0b1320;
-      --accent: #34d399;
+      --bg: #0f1115;
+      --surface: #171a21;
+      --surface-2: #1f2430;
+      --border: #2c3342;
+      --text: #eef2f7;
+      --muted: #9aa5b4;
+      --accent: #60a5fa;
+      --good: #34d399;
       --warn: #fbbf24;
-      --border: #283446;
-      --input-bg: #101620;
-      --band-tdee: rgba(148, 163, 184, 0.14);
-      --line-tdee: #94a3b8;
-      --band-target: rgba(52, 211, 153, 0.15);
-      --line-target: #34d399;
-      --bar-fill: rgba(148, 163, 184, 0.34);
-      --bar-stroke: #cbd5e1;
-      --mid-line: #7dd3fc;
-      --mid-dot: #f59e0b;
-      --grid: rgba(148, 163, 184, 0.14);
-    }
-    body.light-mode {
-      --bg: #f6f4ef;
-      --card: #ffffff;
-      --card-2: #f6f4ef;
-      --ink: #1f2937;
-      --muted: #6b7280;
-      --primary: #1f3a5f;
-      --primary-ink: #ffffff;
-      --accent: #2f7d6b;
-      --warn: #b45309;
-      --border: #e5dfd5;
-      --input-bg: #ffffff;
-      --band-tdee: rgba(71, 85, 105, 0.14);
-      --line-tdee: #334155;
-      --band-target: rgba(47, 125, 107, 0.16);
-      --line-target: #1f6f5c;
-      --bar-fill: rgba(148, 163, 184, 0.55);
-      --bar-stroke: #475569;
-      --mid-line: #1f3a5f;
-      --mid-dot: #d96b27;
-      --grid: rgba(15, 23, 42, 0.08);
+      --bad: #f87171;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
-      color: var(--ink);
+      color: var(--text);
       line-height: 1.5;
-      transition: background-color 0.2s ease, color 0.2s ease;
     }
-    .container {
-      max-width: 1120px;
+    .wrap {
+      max-width: 1080px;
       margin: 0 auto;
-      padding: 20px 16px 56px;
+      padding: 24px 16px 64px;
     }
     header {
       display: flex;
@@ -70,566 +36,566 @@
       justify-content: space-between;
       align-items: center;
       gap: 12px;
-      margin-bottom: 16px;
+      margin-bottom: 20px;
     }
-    h1 { margin: 0; font-size: 1.5rem; color: var(--ink); }
-    .subtitle { color: var(--muted); font-size: 0.92rem; }
-    .kpis {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 12px;
-      margin-bottom: 16px;
-    }
-    .kpi {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px 16px;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
-    }
-    .kpi .label { font-size: 0.85rem; color: var(--muted); }
-    .kpi .val { font-size: 1.35rem; font-weight: 700; color: var(--ink); margin-top: 2px; }
-    .kpi .sub { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 18px 20px;
-      margin-bottom: 16px;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
-    }
-    .chart-header {
+    h1 { margin: 0; font-size: 1.5rem; }
+    .header-right {
       display: flex;
       flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 12px;
-      margin-bottom: 10px;
-    }
-    .chart-title { margin: 0; font-size: 1.15rem; color: var(--ink); }
-    .chart-desc { margin: 2px 0 0; font-size: 0.88rem; color: var(--muted); }
-    .legend-pills {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      font-size: 0.86rem;
-      color: var(--ink);
+      gap: 8px;
       align-items: center;
     }
-    .swatch {
-      display: inline-block;
-      width: 12px;
-      height: 12px;
-      border-radius: 3px;
-      margin-left: 5px;
-      vertical-align: middle;
-    }
-    .swatch.circle {
+    .sync-pill {
+      font-size: 0.82rem;
+      padding: 6px 10px;
       border-radius: 999px;
-      border: 2px solid var(--mid-line);
-      background: var(--mid-dot);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
     }
-    .grid-form {
+    .sync-pill.ok { color: var(--good); border-color: rgba(52, 211, 153, 0.35); }
+    .sync-pill.warn { color: var(--warn); border-color: rgba(251, 191, 36, 0.35); }
+    .sync-pill.err { color: var(--bad); border-color: rgba(248, 113, 113, 0.35); }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      background: var(--surface);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 0;
+      padding: 8px 14px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .tab-btn.active {
+      background: var(--surface-2);
+      color: var(--text);
+    }
+    .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .card .label { font-size: 0.85rem; color: var(--muted); }
+    .card .val { font-size: 1.4rem; font-weight: 700; margin-top: 4px; }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 20px;
+    }
+    .panel h2 { margin: 0 0 12px; font-size: 1.1rem; }
+    form.row {
+      display: flex;
+      flex-wrap: wrap;
       gap: 10px;
       align-items: end;
     }
-    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: var(--ink); }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--muted); }
     input, button {
-      width: 100%;
-      padding: 9px 10px;
-      border-radius: 8px;
+      background: var(--surface-2);
+      color: var(--text);
       border: 1px solid var(--border);
-      background: var(--input-bg);
-      color: var(--ink);
+      border-radius: 8px;
+      padding: 8px 12px;
       font-size: 0.95rem;
     }
-    input::placeholder { color: var(--muted); }
-    button {
-      background: var(--primary);
-      color: var(--primary-ink);
-      border: none;
-      font-weight: 700;
+    input.wide { min-width: 320px; max-width: 100%; }
+    button.primary {
+      background: #2563eb;
+      border-color: #3b82f6;
+      color: #fff;
+      font-weight: 600;
       cursor: pointer;
     }
-    button.secondary {
-      background: var(--card-2);
-      color: var(--ink);
-      border: 1px solid var(--border);
-    }
-    .status-bar {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 10px;
-      font-size: 0.88rem;
-      color: var(--muted);
-      margin-bottom: 10px;
-    }
-    .badge {
-      display: inline-block;
-      padding: 2px 10px;
-      border-radius: 999px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      background: rgba(52, 211, 153, 0.16);
-      color: var(--accent);
-    }
-    .badge.warn {
-      background: rgba(251, 191, 36, 0.18);
-      color: var(--warn);
-    }
+    button.secondary { cursor: pointer; }
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
     th, td {
+      padding: 9px 10px;
       border-bottom: 1px solid var(--border);
-      padding: 8px 10px;
-      text-align: center;
-      white-space: nowrap;
+      text-align: right;
+      vertical-align: top;
     }
-    th { background: var(--card-2); color: var(--ink); font-weight: 700; }
-    tbody tr { cursor: pointer; }
-    tbody tr:hover { background: rgba(148, 163, 184, 0.08); }
-    td.notes, th.notes { text-align: right; white-space: normal; min-width: 180px; }
-    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
-    .actions button { width: auto; padding: 8px 14px; }
+    th { color: var(--muted); font-weight: 600; }
+    .good { color: var(--good); }
+    .bad { color: var(--bad); }
+    .warn { color: var(--warn); }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+    canvas { width: 100%; height: 240px; display: block; }
+    .hidden { display: none; }
+    .hint { font-size: 0.82rem; color: var(--muted); margin-top: 8px; }
   </style>
 </head>
 <body>
-  <div class="container">
+  <div class="wrap">
     <header>
-      <div>
-        <h1>מעקב תזונה יומי</h1>
-        <div class="subtitle">מסונכרן מול Google Sheets עם מטמון מקומי (localStorage)</div>
-      </div>
-      <div class="actions">
-        <button class="secondary" id="themeBtn" type="button">מצב בהיר</button>
-        <button class="secondary" id="refreshBtn" type="button">רענן מ-Sheets</button>
-        <button class="secondary" id="exportBtn" type="button">ייצוא JSON</button>
+      <h1>מעקב תזונה ומשקל</h1>
+      <div class="header-right">
+        <span id="sync-status" class="sync-pill">מצב מקומי</span>
+        <button type="button" class="secondary" id="sync-now">סנכרן עכשיו</button>
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="diet">מעקב יומי</button>
+          <button class="tab-btn" data-tab="weight">מעקב משקל</button>
+          <button class="tab-btn" data-tab="sync">סנכרון</button>
+        </div>
       </div>
     </header>
 
-    <div class="kpis">
-      <div class="kpi">
-        <div class="label">ימים פעילים</div>
-        <div class="val" id="kpiDays">—</div>
-        <div class="sub">18.12.2026 ואילך</div>
+    <section id="tab-diet">
+      <div class="grid" id="diet-cards"></div>
+      <div class="panel">
+        <h2>מגמת קלוריות (אמצעי)</h2>
+        <canvas id="diet-chart" width="960" height="240"></canvas>
       </div>
-      <div class="kpi">
-        <div class="label">ממוצע אמצעי</div>
-        <div class="val" id="kpiMid">—</div>
-        <div class="sub">יעד גרעון: 1,850–1,950 קק"ל</div>
+      <div class="panel">
+        <h2>יומן יומי</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>תאריך</th>
+                <th>תחתון</th>
+                <th>אמצעי</th>
+                <th>עליון</th>
+                <th>יעד רצוי</th>
+                <th>סטטוס</th>
+                <th>הערות</th>
+              </tr>
+            </thead>
+            <tbody id="diet-tbody"></tbody>
+          </table>
+        </div>
       </div>
-      <div class="kpi">
-        <div class="label">טווח ממוצע (תחתון–עליון)</div>
-        <div class="val" id="kpiRange">—</div>
-        <div class="sub">TDEE משוער: 2,400–2,600 קק"ל</div>
-      </div>
-    </div>
+    </section>
 
-    <div class="card">
-      <div class="chart-header">
-        <div>
-          <h2 class="chart-title">גרף בקרה יומי</h2>
-          <p class="chart-desc">עמודות טווח (תחתון–עליון), קו סה"כ אמצעי, רצועת יעד גרעון (1,850–1,950) ורצועת TDEE משוער (2,400–2,600)</p>
-        </div>
-        <div class="legend-pills">
-          <span><span class="swatch" style="background:var(--bar-fill);border:1px solid var(--bar-stroke);"></span>טווח יומי (תחתון–עליון)</span>
-          <span><span class="swatch circle"></span>סה"כ אמצעי</span>
-          <span><span class="swatch" style="background:var(--band-target);border:1px dashed var(--line-target);"></span>יעד גרעון (1,900)</span>
-          <span><span class="swatch" style="background:var(--band-tdee);border:1px dashed var(--line-tdee);"></span>TDEE (2,500)</span>
+    <section id="tab-weight" class="hidden">
+      <div class="grid" id="weight-cards"></div>
+      <div class="panel">
+        <h2>הוספת שקילה</h2>
+        <form class="row" id="weight-form">
+          <label>תאריך
+            <input type="date" id="w-date" required />
+          </label>
+          <label>משקל (ק"ג)
+            <input type="number" step="0.1" id="w-val" placeholder="101.5" required />
+          </label>
+          <label>הערות
+            <input type="text" id="w-notes" placeholder="שקילה בוקר" />
+          </label>
+          <button type="submit" class="primary">שמור וסנכרן</button>
+        </form>
+        <div class="actions">
+          <button type="button" class="secondary" id="export-csv">ייצוא CSV</button>
+          <button type="button" class="secondary" id="reset-demo">איפוס לנתוני הגיליון</button>
         </div>
       </div>
-      <div class="status-bar">
-        <span id="syncStatus">מוכן לטעינה...</span>
-        <span id="avgSummary"></span>
+      <div class="panel">
+        <h2>גרף משקל וממוצע נע (7 שקילות)</h2>
+        <canvas id="weight-chart" width="960" height="240"></canvas>
       </div>
-      <canvas id="calorieChart" height="118"></canvas>
-    </div>
+      <div class="panel">
+        <h2>לוג שקילות</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>תאריך</th>
+                <th>משקל (ק"ג)</th>
+                <th>ממוצע נע</th>
+                <th>שינוי מקודמת</th>
+                <th>שינוי מנקודת פתיחה</th>
+                <th>הערות</th>
+              </tr>
+            </thead>
+            <tbody id="weight-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
 
-    <div class="card">
-      <h2 style="margin:0 0 12px;font-size:1.1rem;color:var(--ink);">הוספה / עדכון יום</h2>
-      <form id="entryForm" class="grid-form">
-        <div>
-          <label for="dateInput">תאריך</label>
-          <input id="dateInput" type="text" placeholder="22.12.2026" required />
-        </div>
-        <div>
-          <label for="lowInput">סה"כ תחתון</label>
-          <input id="lowInput" type="number" step="1" min="0" required />
-        </div>
-        <div>
-          <label for="highInput">סה"כ עליון</label>
-          <input id="highInput" type="number" step="1" min="0" required />
-        </div>
-        <div>
-          <label for="notesInput">הערות</label>
-          <input id="notesInput" type="text" placeholder="למשל: יום רגיל" />
-        </div>
-        <div>
-          <button type="submit">שמור וסנכרן</button>
-        </div>
-      </form>
-    </div>
-
-    <div class="card">
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>תאריך</th>
-              <th>סה"כ תחתון</th>
-              <th>סה"כ אמצעי</th>
-              <th>סה"כ עליון</th>
-              <th>יעד רצוי</th>
-              <th>סטטוס</th>
-              <th class="notes">הערות</th>
-            </tr>
-          </thead>
-          <tbody id="rowsBody"></tbody>
-        </table>
+    <section id="tab-sync" class="hidden">
+      <div class="panel">
+        <h2>חיבור Google Sheets (Apps Script Web App)</h2>
+        <form class="row" id="sync-form">
+          <label style="flex:1;">כתובת Web App של Apps Script
+            <input type="url" class="wide" id="webapp-url" placeholder="https://script.google.com/macros/s/.../exec" />
+          </label>
+          <button type="submit" class="primary">שמור כתובת</button>
+          <button type="button" class="secondary" id="flush-queue">שלח תור ממתין (<span id="queue-count">0</span>)</button>
+        </form>
+        <p class="hint">
+          הנתונים נשמרים מיד ב-<code>localStorage</code>. אם מוגדרת כתובת Web App, האפליקציה מושכת עדכונים משתי הלשוניות (<code>מעקב יומי</code> ו-<code>מעקב משקל</code>) ושולחת שקילות חדשות לתור סנכרון עם ניסיון חוזר אוטומטי.
+        </p>
       </div>
-    </div>
+    </section>
   </div>
 
   <script>
-    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbw9zYp2iBLAkjNgNpJRXDdCmYFgTgmZ6NSUknKqouBdlWggkITXPyBTJkBpcgGHaIWL/exec";
-    const SECRET_TOKEN = "my-tracker-9482";
-    const CACHE_KEY = "calorie_tracker_cache_v1";
-    const THEME_KEY = "calorie_tracker_theme_v1";
+    // ניתן להגדיר כאן ברירת מחדל לריפוזיטורי או לשמור דרך לשונית "סנכרון"
+    const DEFAULT_WEB_APP_URL = "";
 
-    const FALLBACK_ROWS = [
-      { "תאריך": "18.12.2026", 'סה"כ תחתון': 1385, 'סה"כ אמצעי': 1722.5, 'סה"כ עליון': 2060, "יעד רצוי (מינ')": 1850, "יעד רצוי (מקס')": 1950, "יעד רגיל (מינ')": 2400, "יעד רגיל (מקס')": 2600, "סטטוס מול יעד": "מתחת ליעד", "הערות": "יום נעול" },
-      { "תאריך": "19.12.2026", 'סה"כ תחתון': 1265, 'סה"כ אמצעי': 1615,   'סה"כ עליון': 1965, "יעד רצוי (מינ')": 1850, "יעד רצוי (מקס')": 1950, "יעד רגיל (מינ')": 2400, "יעד רגיל (מקס')": 2600, "סטטוס מול יעד": "מתחת ליעד", "הערות": "יום נעול" },
-      { "תאריך": "20.12.2026", 'סה"כ תחתון': 905,  'סה"כ אמצעי': 1127.5, 'סה"כ עליון': 1350, "יעד רצוי (מינ')": 1850, "יעד רצוי (מקס')": 1950, "יעד רגיל (מינ')": 2400, "יעד רגיל (מקס')": 2600, "סטטוס מול יעד": "מתחת ליעד", "הערות": "יום נמוך חריג (תיעוד חלקי אפשרי)" },
-      { "תאריך": "21.12.2026", 'סה"כ תחתון': 1535, 'סה"כ אמצעי': 1820,   'סה"כ עליון': 2105, "יעד רצוי (מינ')": 1850, "יעד רצוי (מקס')": 1950, "יעד רגיל (מינ')": 2400, "יעד רגיל (מקס')": 2600, "סטטוס מול יעד": "מתחת ליעד", "הערות": "יום נעול" }
-    ];
+    const STORAGE_WEIGHT_KEY = "weight_tracker_entries_v1";
+    const STORAGE_DAILY_KEY = "daily_tracker_entries_v1";
+    const STORAGE_QUEUE_KEY = "weight_sync_queue_v1";
+    const STORAGE_URL_KEY = "sheets_webapp_url_v1";
 
-    let chartInstance = null;
-    let lastRows = [];
+    const initialDaily = [{"date": "18.12.2026", "low": 1385.0, "mid": 1722.5, "high": 2060.0, "targetMin": 1850.0, "targetMax": 1950.0, "normalMin": 2400.0, "normalMax": 2600.0, "status": "מתחת ליעד", "notes": "יום נעול"}, {"date": "19.12.2026", "low": 1265.0, "mid": 1615.0, "high": 1965.0, "targetMin": 1850.0, "targetMax": 1950.0, "normalMin": 2400.0, "normalMax": 2600.0, "status": "מתחת ליעד", "notes": "יום נעול"}, {"date": "20.12.2026", "low": 905.0, "mid": 1127.5, "high": 1350.0, "targetMin": 1850.0, "targetMax": 1950.0, "normalMin": 2400.0, "normalMax": 2600.0, "status": "מתחת ליעד", "notes": "יום נמוך חריג (תיעוד חלקי אפשרי)"}, {"date": "21.12.2026", "low": 1535.0, "mid": 1820.0, "high": 2105.0, "targetMin": 1850.0, "targetMax": 1950.0, "normalMin": 2400.0, "normalMax": 2600.0, "status": "מתחת ליעד", "notes": "יום נעול"}, {"date": "22.12.2026", "low": 1415.0, "mid": 1755.0, "high": 2095.0, "targetMin": 1850.0, "targetMax": 1950.0, "normalMin": 2400.0, "normalMax": 2600.0, "status": "מתחת ליעד", "notes": "נעול"}, {"date": "23.12.2026", "low": 1485.0, "mid": 1872.5, "high": 2260.0, "targetMin": 1850.0, "targetMax": 1950.0, "normalMin": 2400.0, "normalMax": 2600.0, "status": "בתוך היעד", "notes": "הפוך, GO 20 תות, 2 כפות גרנולה, 2 קפה שחור, קערת ברבקואה ללא פיקו, בננה, אבוקדו+טונה+טוסט+גבינה 5%+קוטג', תה+חלוה ללא סוכר 25ג'"}, {"date": "24.12.2026", "low": 1390.0, "mid": 1739.0, "high": 2088.0, "targetMin": 1850.0, "targetMax": 1950.0, "normalMin": 2400.0, "normalMax": 2600.0, "status": "מתחת ליעד", "notes": "יוגורט ביו+פקאן+צ'יה, הפוך, סינטה נודלס ג'ירף, קפה שחור, חביתה באידוי 2 ביצים+סויה/שומשום/מייפל+סלט+גבינה לבנה+טוסט, תה+חצי עוגייה"}, {"date": "25.12.2026", "low": 1075.0, "mid": 1382.5, "high": 1690.0, "targetMin": 1850.0, "targetMax": 1950.0, "normalMin": 2400.0, "normalMax": 2600.0, "status": "מתחת ליעד", "notes": "יוגורט ביו 3%+5 חצאי פקאן, הפוך, קפה שחור, עוף צלוי+פסטה פנה ברוטב טונה+סלט, תוספת 12 פנה+כפית רוטב+סלט, פרוסת לחם+דבש+טחינה גולמית, משקה חלבי+חצי לחמניית שומשום"}, {"date": "26.12.2026", "low": 1479.0, "mid": 1852.5, "high": 2226.0, "targetMin": 1850.0, "targetMax": 1950.0, "normalMin": 2400.0, "normalMax": 2600.0, "status": "בתוך היעד", "notes": "קפה נמס+חצי כפית סוכר, סלמון אפוי+תפו\"א+4 סושי, תוספת 3 סושי+סשימי טונה+סלט, מיץ תפוחים, שוקולד Merci, 2 ופל Manner, פרוסת לחם+ביצה קשה+קוטג'+סרדינים+סלט, קפה נמס עם חלב+3 עוגיות מגולגלות"}];
+    const initialWeight = [{"date": "2026-12-19", "weight": 103.0, "deltaPrev": 0.0, "deltaStart": 0.0, "notes": "נקודת פתיחה"}, {"date": "2026-12-26", "weight": 101.5, "deltaPrev": -1.5, "deltaStart": -1.5, "notes": "שקילה שבועית"}];
 
-    function cssVar(name) {
-      return getComputedStyle(document.body).getPropertyValue(name).trim();
+    function getWebAppUrl() {
+      return (localStorage.getItem(STORAGE_URL_KEY) || DEFAULT_WEB_APP_URL || "").trim();
     }
 
-    function applyTheme(mode) {
-      const isLight = mode === "light";
-      document.body.classList.toggle("light-mode", isLight);
-      document.getElementById("themeBtn").textContent = isLight ? "מצב כהה" : "מצב בהיר";
-      try { localStorage.setItem(THEME_KEY, isLight ? "light" : "dark"); } catch (_) {}
-      if (lastRows.length) renderChart(lastRows);
+    function loadJson(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        return parsed;
+      } catch {
+        return fallback;
+      }
     }
 
-    function toNum(v) {
-      if (v === "" || v === null || v === undefined) return null;
-      const n = Number(v);
-      return Number.isNaN(n) ? null : n;
+    function saveJson(key, val) {
+      localStorage.setItem(key, JSON.stringify(val));
     }
 
-    function normalizeRows(rawRows) {
-      return (rawRows || [])
-        .map(r => {
-          const date = String(r["תאריך"] || "").trim();
-          const low = toNum(r['סה"כ תחתון']);
-          const high = toNum(r['סה"כ עליון']);
-          const midRaw = toNum(r['סה"כ אמצעי']);
-          const mid = midRaw !== null ? midRaw : (low !== null && high !== null ? (low + high) / 2 : null);
-          const tMin = toNum(r["יעד רצוי (מינ')"]) ?? 1850;
-          const tMax = toNum(r["יעד רצוי (מקס')"]) ?? 1950;
-          const dMin = toNum(r["יעד רגיל (מינ')"]) ?? 2400;
-          const dMax = toNum(r["יעד רגיל (מקס')"]) ?? 2600;
-          let status = r["סטטוס מול יעד"] || "";
-          if (!status && mid !== null) {
-            status = mid < tMin ? "מתחת ליעד" : (mid > tMax ? "מעל היעד" : "בתוך היעד");
-          }
-          return { date, low, mid, high, tMin, tMax, dMin, dMax, status, notes: r["הערות"] || "" };
-        })
-        .filter(r => r.date && r.low !== null && r.high !== null);
-    }
-
-    function setStatus(text, isWarn = false) {
-      const el = document.getElementById("syncStatus");
+    function setSyncStatus(text, cls = "") {
+      const el = document.getElementById("sync-status");
       el.textContent = text;
-      el.className = isWarn ? "badge warn" : "badge";
+      el.className = "sync-pill " + cls;
     }
 
-    const referenceBandsPlugin = {
-      id: "referenceBandsPlugin",
-      beforeDatasetsDraw(chart, args, pluginOptions) {
-        const { ctx, chartArea, scales } = chart;
-        if (!chartArea || !scales.y) return;
-        const y = scales.y;
-        const { left, right } = chartArea;
+    function updateQueueCount() {
+      const q = loadJson(STORAGE_QUEUE_KEY, []);
+      document.getElementById("queue-count").textContent = q.length;
+    }
 
-        function drawBand(minVal, maxVal, fillColor, dashLineVal, dashColor, labelText) {
-          const topY = y.getPixelForValue(maxVal);
-          const botY = y.getPixelForValue(minVal);
-          ctx.save();
-          ctx.fillStyle = fillColor;
-          ctx.fillRect(left, topY, right - left, botY - topY);
+    function normalizeDateIso(d) {
+      if (!d) return "";
+      const s = String(d).trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+      const m = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+      if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+      return s;
+    }
 
-          if (dashLineVal !== null && dashLineVal !== undefined) {
-            const lineY = y.getPixelForValue(dashLineVal);
-            ctx.strokeStyle = dashColor;
-            ctx.lineWidth = 1.6;
-            ctx.setLineDash([6, 5]);
-            ctx.beginPath();
-            ctx.moveTo(left, lineY);
-            ctx.lineTo(right, lineY);
-            ctx.stroke();
-
-            if (labelText) {
-              ctx.setLineDash([]);
-              ctx.fillStyle = dashColor;
-              ctx.font = "600 11px Arial, sans-serif";
-              ctx.textAlign = "left";
-              ctx.fillText(labelText, left + 8, lineY - 5);
-            }
-          }
-          ctx.restore();
-        }
-
-        const opts = pluginOptions || {};
-        drawBand(
-          opts.tdeeMin ?? 2400,
-          opts.tdeeMax ?? 2600,
-          cssVar("--band-tdee"),
-          opts.tdeeMid ?? 2500,
-          cssVar("--line-tdee"),
-          "TDEE 2,500"
-        );
-        drawBand(
-          opts.targetMin ?? 1850,
-          opts.targetMax ?? 1950,
-          cssVar("--band-target"),
-          opts.targetMid ?? 1900,
-          cssVar("--line-target"),
-          "יעד 1,900"
-        );
-      }
-    };
-
-    function renderChart(rows) {
-      const first = rows[0] || {};
-      const ctx = document.getElementById("calorieChart").getContext("2d");
-      if (chartInstance) chartInstance.destroy();
-
-      const tickColor = cssVar("--muted");
-      const gridColor = cssVar("--grid");
-
-      chartInstance = new Chart(ctx, {
-        type: "bar",
-        plugins: [referenceBandsPlugin],
-        data: {
-          labels: rows.map(r => r.date),
-          datasets: [
-            {
-              type: "bar",
-              label: 'טווח יומי (תחתון–עליון)',
-              data: rows.map(r => [r.low, r.high]),
-              backgroundColor: cssVar("--bar-fill"),
-              borderColor: cssVar("--bar-stroke"),
-              borderWidth: 1.5,
-              borderRadius: 8,
-              borderSkipped: false,
-              barPercentage: 0.45,
-              categoryPercentage: 0.72
-            },
-            {
-              type: "line",
-              label: 'סה"כ אמצעי',
-              data: rows.map(r => Math.round(r.mid)),
-              borderColor: cssVar("--mid-line"),
-              backgroundColor: cssVar("--mid-dot"),
-              borderWidth: 2.2,
-              pointRadius: 6,
-              pointHoverRadius: 7,
-              pointBorderColor: cssVar("--mid-line"),
-              pointBorderWidth: 2,
-              tension: 0.35
-            }
-          ]
-        },
-        options: {
-          responsive: true,
-          plugins: {
-            legend: { display: false },
-            referenceBandsPlugin: {
-              targetMin: first.tMin ?? 1850,
-              targetMax: first.tMax ?? 1950,
-              targetMid: ((first.tMin ?? 1850) + (first.tMax ?? 1950)) / 2,
-              tdeeMin: first.dMin ?? 2400,
-              tdeeMax: first.dMax ?? 2600,
-              tdeeMid: ((first.dMin ?? 2400) + (first.dMax ?? 2600)) / 2
-            }
-          },
-          scales: {
-            x: { ticks: { color: tickColor }, grid: { color: gridColor } },
-            y: {
-              beginAtZero: true,
-              suggestedMax: 3000,
-              ticks: { stepSize: 500, color: tickColor },
-              grid: { color: gridColor }
-            }
-          }
-        }
+    function computeWeightMetrics(rows) {
+      const sorted = [...rows]
+        .map(r => ({ ...r, date: normalizeDateIso(r.date), weight: Number(r.weight) }))
+        .filter(r => r.date && !Number.isNaN(r.weight))
+        .sort((a, b) => a.date.localeCompare(b.date));
+      const start = sorted[0]?.weight ?? 0;
+      return sorted.map((r, i) => {
+        const prev = i > 0 ? sorted[i - 1].weight : r.weight;
+        const win = sorted.slice(Math.max(0, i - 6), i + 1);
+        const avg = win.reduce((s, x) => s + x.weight, 0) / win.length;
+        return {
+          ...r,
+          deltaPrev: i === 0 ? 0 : Number((r.weight - prev).toFixed(1)),
+          deltaStart: Number((r.weight - start).toFixed(1)),
+          rollingAvg: Number(avg.toFixed(1))
+        };
       });
     }
 
-    function render(rows) {
-      lastRows = rows;
-      const tbody = document.getElementById("rowsBody");
-      tbody.innerHTML = "";
+    function drawLineChart(canvasId, labels, seriesList, minY, maxY) {
+      const canvas = document.getElementById(canvasId);
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
 
-      let sumLow = 0, sumMid = 0, sumHigh = 0;
-      rows.forEach(r => {
-        sumLow += r.low;
-        sumMid += r.mid;
-        sumHigh += r.high;
+      const pad = { top: 20, right: 20, bottom: 36, left: 52 };
+      const plotW = w - pad.left - pad.right;
+      const plotH = h - pad.top - pad.bottom;
 
-        const tr = document.createElement("tr");
-        tr.innerHTML = `
+      ctx.strokeStyle = "#2c3342";
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const y = pad.top + (plotH * i) / 4;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(w - pad.right, y);
+        ctx.stroke();
+        const val = (maxY - ((maxY - minY) * i) / 4).toFixed(0);
+        ctx.fillStyle = "#9aa5b4";
+        ctx.font = "12px system-ui";
+        ctx.fillText(val, 8, y + 4);
+      }
+
+      seriesList.forEach(s => {
+        if (!s.data.length) return;
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        s.data.forEach((v, i) => {
+          const x = pad.left + (labels.length === 1 ? plotW / 2 : (plotW * i) / (labels.length - 1));
+          const ratio = (v - minY) / Math.max(1e-6, maxY - minY);
+          const y = pad.top + plotH - ratio * plotH;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      });
+
+      ctx.fillStyle = "#9aa5b4";
+      ctx.font = "11px system-ui";
+      labels.forEach((lbl, i) => {
+        const x = pad.left + (labels.length === 1 ? plotW / 2 : (plotW * i) / (labels.length - 1));
+        ctx.fillText(lbl, x - 24, h - 10);
+      });
+    }
+
+    function renderDiet() {
+      const rows = loadJson(STORAGE_DAILY_KEY, initialDaily);
+      const list = Array.isArray(rows) && rows.length ? rows : initialDaily;
+      const avgMid = (list.reduce((s, r) => s + Number(r.mid || 0), 0) / list.length).toFixed(0);
+      const last = list[list.length - 1];
+      const inTarget = list.filter(r => r.status === "בתוך היעד").length;
+      document.getElementById("diet-cards").innerHTML = `
+        <div class="card"><div class="label">ימים מתועדים</div><div class="val">${list.length}</div></div>
+        <div class="card"><div class="label">ממוצע קלורי (אמצעי)</div><div class="val">${avgMid}</div></div>
+        <div class="card"><div class="label">ימים בתוך היעד</div><div class="val">${inTarget} / ${list.length}</div></div>
+        <div class="card"><div class="label">יום אחרון (${last.date})</div><div class="val">${last.mid}</div></div>
+      `;
+      document.getElementById("diet-tbody").innerHTML = list.map(r => {
+        const cls = r.status === "בתוך היעד" ? "good" : "warn";
+        return `<tr>
           <td>${r.date}</td>
-          <td>${Math.round(r.low).toLocaleString()}</td>
-          <td>${Math.round(r.mid).toLocaleString()}</td>
-          <td>${Math.round(r.high).toLocaleString()}</td>
-          <td>${r.tMin}–${r.tMax}</td>
-          <td>${r.status}</td>
-          <td class="notes">${r.notes}</td>
-        `;
-        tr.addEventListener("click", () => {
-          document.getElementById("dateInput").value = r.date;
-          document.getElementById("lowInput").value = r.low;
-          document.getElementById("highInput").value = r.high;
-          document.getElementById("notesInput").value = r.notes;
-        });
-        tbody.appendChild(tr);
-      });
+          <td>${r.low}</td>
+          <td><strong>${r.mid}</strong></td>
+          <td>${r.high}</td>
+          <td>${r.targetMin}–${r.targetMax}</td>
+          <td class="${cls}">${r.status}</td>
+          <td>${r.notes || ""}</td>
+        </tr>`;
+      }).join("");
 
-      const count = rows.length || 1;
-      const avgLow = Math.round(sumLow / count);
-      const avgMid = Math.round(sumMid / count);
-      const avgHigh = Math.round(sumHigh / count);
-
-      document.getElementById("kpiDays").textContent = rows.length ? String(rows.length) : "0";
-      document.getElementById("kpiMid").textContent = rows.length ? `${avgMid.toLocaleString()} קק"ל` : "—";
-      document.getElementById("kpiRange").textContent = rows.length ? `${avgLow.toLocaleString()}–${avgHigh.toLocaleString()}` : "—";
-      document.getElementById("avgSummary").textContent =
-        rows.length ? `ממוצע (${rows.length} ימים): תחתון ${avgLow} | אמצעי ${avgMid} | עליון ${avgHigh}` : "";
-
-      renderChart(rows);
+      const vals = list.map(r => Number(r.mid || 0));
+      drawLineChart(
+        "diet-chart",
+        list.map(r => String(r.date).slice(0, 5)),
+        [{ data: vals, color: "#60a5fa" }],
+        Math.min(...vals, 1800) - 100,
+        Math.max(...vals, 2000) + 100
+      );
     }
 
-    function loadCache() {
-      try {
-        const raw = localStorage.getItem(CACHE_KEY);
-        if (raw) return normalizeRows(JSON.parse(raw));
-      } catch (_) {}
-      return normalizeRows(FALLBACK_ROWS);
+    function renderWeight() {
+      const raw = loadJson(STORAGE_WEIGHT_KEY, initialWeight);
+      const rows = computeWeightMetrics(Array.isArray(raw) && raw.length ? raw : initialWeight);
+      const start = rows[0]?.weight ?? 0;
+      const latest = rows[rows.length - 1]?.weight ?? 0;
+      const totalDelta = Number((latest - start).toFixed(1));
+      const latestAvg = rows[rows.length - 1]?.rollingAvg ?? latest;
+
+      document.getElementById("weight-cards").innerHTML = `
+        <div class="card"><div class="label">משקל פתיחה</div><div class="val">${start.toFixed(1)} ק"ג</div></div>
+        <div class="card"><div class="label">משקל נוכחי</div><div class="val">${latest.toFixed(1)} ק"ג</div></div>
+        <div class="card"><div class="label">שינוי כולל</div><div class="val ${totalDelta <= 0 ? "good" : "bad"}">${totalDelta > 0 ? "+" : ""}${totalDelta.toFixed(1)} ק"ג</div></div>
+        <div class="card"><div class="label">ממוצע נע</div><div class="val">${latestAvg.toFixed(1)} ק"ג</div></div>
+      `;
+
+      document.getElementById("weight-tbody").innerHTML = [...rows].reverse().map(r => {
+        const dPrevCls = r.deltaPrev <= 0 ? "good" : "bad";
+        const dStartCls = r.deltaStart <= 0 ? "good" : "bad";
+        return `<tr>
+          <td>${r.date}</td>
+          <td><strong>${r.weight.toFixed(1)}</strong></td>
+          <td>${r.rollingAvg.toFixed(1)}</td>
+          <td class="${dPrevCls}">${r.deltaPrev > 0 ? "+" : ""}${r.deltaPrev.toFixed(1)}</td>
+          <td class="${dStartCls}">${r.deltaStart > 0 ? "+" : ""}${r.deltaStart.toFixed(1)}</td>
+          <td>${r.notes || ""}</td>
+        </tr>`;
+      }).join("");
+
+      const weights = rows.map(r => r.weight);
+      const avgs = rows.map(r => r.rollingAvg);
+      drawLineChart(
+        "weight-chart",
+        rows.map(r => r.date),
+        [
+          { data: weights, color: "#60a5fa" },
+          { data: avgs, color: "#34d399" }
+        ],
+        Math.floor(Math.min(...weights) - 1),
+        Math.ceil(Math.max(...weights) + 1)
+      );
     }
 
-    function saveCache(rows) {
-      try {
-        const rawShape = rows.map(r => ({
-          "תאריך": r.date,
-          'סה"כ תחתון': r.low,
-          'סה"כ אמצעי': r.mid,
-          'סה"כ עליון': r.high,
-          "יעד רצוי (מינ')": r.tMin,
-          "יעד רצוי (מקס')": r.tMax,
-          "יעד רגיל (מינ')": r.dMin,
-          "יעד רגיל (מקס')": r.dMax,
-          "סטטוס מול יעד": r.status,
-          "הערות": r.notes
-        }));
-        localStorage.setItem(CACHE_KEY, JSON.stringify(rawShape));
-      } catch (_) {}
+    function parseSheetRowsToDaily(rows) {
+      if (!Array.isArray(rows) || rows.length < 2) return null;
+      return rows.slice(1).filter(r => r[0]).map(r => ({
+        date: String(r[0]).trim(),
+        low: Number(r[1] || 0),
+        mid: Number(r[2] || 0),
+        high: Number(r[3] || 0),
+        targetMin: Number(r[4] || 1850),
+        targetMax: Number(r[5] || 1950),
+        normalMin: Number(r[6] || 2400),
+        normalMax: Number(r[7] || 2600),
+        status: String(r[8] || "").trim(),
+        notes: String(r[9] || "").trim()
+      }));
     }
 
-    async function fetchFromSheets() {
-      setStatus("מסנכרן מול Google Sheets...");
+    function parseSheetRowsToWeight(rows) {
+      if (!Array.isArray(rows)) return null;
+      const out = [];
+      for (const r of rows) {
+        const iso = normalizeDateIso(r[1]);
+        const w = Number(r[2]);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(iso) && !Number.isNaN(w) && w > 0) {
+          out.push({ date: iso, weight: w, notes: String(r[5] || "").trim() });
+        }
+      }
+      return out.length ? out : null;
+    }
+
+    async function pullFromSheets() {
+      const url = getWebAppUrl();
+      if (!url) {
+        setSyncStatus("מצב מקומי (ללא כתובת)", "");
+        return;
+      }
+      setSyncStatus("מסנכרן...", "warn");
       try {
-        const res = await fetch(WEB_APP_URL, { cache: "no-store" });
-        const data = await res.json();
-        const rows = normalizeRows(data.rows || []);
-        saveCache(rows);
-        render(rows);
-        setStatus("מסונכרן עם Google Sheets");
+        const [dRes, wRes] = await Promise.all([
+          fetch(`${url}?sheet=daily`, { cache: "no-store" }),
+          fetch(`${url}?sheet=weight`, { cache: "no-store" })
+        ]);
+        const dJson = await dRes.json();
+        const wJson = await wRes.json();
+        const parsedDaily = parseSheetRowsToDaily(dJson.rows);
+        const parsedWeight = parseSheetRowsToWeight(wJson.rows);
+        if (parsedDaily) saveJson(STORAGE_DAILY_KEY, parsedDaily);
+        if (parsedWeight) saveJson(STORAGE_WEIGHT_KEY, parsedWeight);
+        renderDiet();
+        renderWeight();
+        setSyncStatus("מסונכרן מול Sheets", "ok");
       } catch (err) {
-        const cached = loadCache();
-        render(cached);
-        setStatus("מצב מטמון מקומי (שגיאת רשת/CORS)", true);
+        setSyncStatus("שגיאת משיכה (גיבוי מקומי)", "err");
       }
     }
 
-    document.getElementById("themeBtn").addEventListener("click", () => {
-      const next = document.body.classList.contains("light-mode") ? "dark" : "light";
-      applyTheme(next);
-    });
-
-    document.getElementById("entryForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const payload = {
-        token: SECRET_TOKEN,
-        date: document.getElementById("dateInput").value.trim(),
-        low: Number(document.getElementById("lowInput").value),
-        high: Number(document.getElementById("highInput").value),
-        notes: document.getElementById("notesInput").value.trim()
-      };
-
-      const current = loadCache();
-      const idx = current.findIndex(r => r.date === payload.date);
-      const updatedItem = {
-        date: payload.date,
-        low: payload.low,
-        mid: (payload.low + payload.high) / 2,
-        high: payload.high,
-        tMin: 1850,
-        tMax: 1950,
-        dMin: 2400,
-        dMax: 2600,
-        status: "",
-        notes: payload.notes
-      };
-      if (idx >= 0) current[idx] = updatedItem;
-      else current.push(updatedItem);
-      const normalized = normalizeRows(current);
-      saveCache(normalized);
-      render(normalized);
-
-      setStatus("שולח עדכון ל-Google Sheets...");
-      try {
-        await fetch(WEB_APP_URL, {
-          method: "POST",
-          mode: "no-cors",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify(payload)
-        });
-        setTimeout(fetchFromSheets, 1200);
-      } catch (_) {
-        setStatus("נשמר מקומית; השליחה ל-Sheets נכשלה", true);
+    async function flushQueue() {
+      const url = getWebAppUrl();
+      const queue = loadJson(STORAGE_QUEUE_KEY, []);
+      updateQueueCount();
+      if (!url || !queue.length) return;
+      const remaining = [];
+      for (const item of queue) {
+        try {
+          await fetch(url, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(item)
+          });
+        } catch {
+          remaining.push(item);
+        }
       }
+      saveJson(STORAGE_QUEUE_KEY, remaining);
+      updateQueueCount();
+      if (!remaining.length) {
+        setSyncStatus("התור סונכרן", "ok");
+      } else {
+        setSyncStatus(`ממתינים ${remaining.length} פריטים`, "warn");
+      }
+    }
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const tab = btn.dataset.tab;
+        document.getElementById("tab-diet").classList.toggle("hidden", tab !== "diet");
+        document.getElementById("tab-weight").classList.toggle("hidden", tab !== "weight");
+        document.getElementById("tab-sync").classList.toggle("hidden", tab !== "sync");
+      });
     });
 
-    document.getElementById("refreshBtn").addEventListener("click", fetchFromSheets);
-    document.getElementById("exportBtn").addEventListener("click", () => {
-      const blob = new Blob([JSON.stringify(loadCache(), null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
+    document.getElementById("w-date").value = new Date().toISOString().slice(0, 10);
+    document.getElementById("webapp-url").value = getWebAppUrl();
+
+    document.getElementById("weight-form").addEventListener("submit", async e => {
+      e.preventDefault();
+      const entry = {
+        sheet: "weight",
+        date: document.getElementById("w-date").value,
+        weight: parseFloat(document.getElementById("w-val").value),
+        notes: document.getElementById("w-notes").value.trim()
+      };
+      const rows = loadJson(STORAGE_WEIGHT_KEY, initialWeight);
+      const idx = rows.findIndex(r => normalizeDateIso(r.date) === entry.date);
+      if (idx >= 0) rows[idx] = { date: entry.date, weight: entry.weight, notes: entry.notes };
+      else rows.push({ date: entry.date, weight: entry.weight, notes: entry.notes });
+      saveJson(STORAGE_WEIGHT_KEY, rows);
+      renderWeight();
+
+      const queue = loadJson(STORAGE_QUEUE_KEY, []);
+      queue.push(entry);
+      saveJson(STORAGE_QUEUE_KEY, queue);
+      updateQueueCount();
+
+      document.getElementById("w-val").value = "";
+      document.getElementById("w-notes").value = "";
+      await flushQueue();
+    });
+
+    document.getElementById("sync-form").addEventListener("submit", async e => {
+      e.preventDefault();
+      const url = document.getElementById("webapp-url").value.trim();
+      localStorage.setItem(STORAGE_URL_KEY, url);
+      await flushQueue();
+      await pullFromSheets();
+    });
+
+    document.getElementById("sync-now").addEventListener("click", async () => {
+      await flushQueue();
+      await pullFromSheets();
+    });
+
+    document.getElementById("flush-queue").addEventListener("click", flushQueue);
+
+    document.getElementById("export-csv").addEventListener("click", () => {
+      const rows = computeWeightMetrics(loadJson(STORAGE_WEIGHT_KEY, initialWeight));
+      const header = "date,weight_kg,rolling_avg,delta_prev,delta_start,notes";
+      const lines = rows.map(r => `${r.date},${r.weight},${r.rollingAvg},${r.deltaPrev},${r.deltaStart},"${(r.notes || "").replace(/"/g, '""')}"`);
+      const blob = new Blob(["\uFEFF" + [header, ...lines].join("\n")], { type: "text/csv;charset=utf-8;" });
       const a = document.createElement("a");
-      a.href = url;
-      a.download = "calorie_tracker.json";
+      a.href = URL.createObjectURL(blob);
+      a.download = "weight-log.csv";
       a.click();
-      URL.revokeObjectURL(url);
     });
 
-    let savedTheme = "dark";
-    try { savedTheme = localStorage.getItem(THEME_KEY) || "dark"; } catch (_) {}
-    document.body.classList.toggle("light-mode", savedTheme === "light");
-    document.getElementById("themeBtn").textContent = savedTheme === "light" ? "מצב כהה" : "מצב בהיר";
+    document.getElementById("reset-demo").addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_WEIGHT_KEY);
+      localStorage.removeItem(STORAGE_DAILY_KEY);
+      renderDiet();
+      renderWeight();
+    });
 
-    render(loadCache());
-    fetchFromSheets();
+    updateQueueCount();
+    renderDiet();
+    renderWeight();
+    pullFromSheets();
   </script>
 </body>
 </html>
