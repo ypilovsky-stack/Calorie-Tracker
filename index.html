@@ -134,5 +134,486 @@
             <button type="button" id="modeDailyBtn" class="seg-btn active">יומי (א'–ש')</button>
             <button type="button" id="modeWeeklyBtn" class="seg-btn">שבועי (ממוצע)</button>
           </div>
-          <!-- ב-RTL: קדימה ראשון (ימין), אחורה אחרון (שמאל) -->
-          <div class="nav-group"
+          <div class="nav-group" id="dailyNav">
+            <button type="button" class="small" id="nextWeekBtn" title="שבוע הבא">קדימה ▶</button>
+            <span class="nav-label" id="dailyRangeLabel">—</span>
+            <button type="button" class="small" id="prevWeekBtn" title="שבוע קודם">◀ אחורה</button>
+          </div>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <svg id="chart" viewBox="0 0 860 280" aria-label="גרף קלוריות"></svg>
+      </div>
+      <div class="legend">
+        <span><i class="dot" style="background:#38bdf8;"></i>ממוצע</span>
+        <span><i class="dot" style="background:rgba(56,189,248,0.35);"></i>טווח מינ'–מקס'</span>
+        <span><i class="dot" style="background:#22c55e;"></i>יעד מינ'–מקס'</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin:0 0 8px;">רשומות יומיות אחרונות</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>תאריך</th>
+              <th class="col-range">טווח (מינ'-מקס')</th>
+              <th>ממוצע</th>
+              <th class="col-target">יעד</th>
+              <th>הערות</th>
+              <th>פעולה</th>
+            </tr>
+          </thead>
+          <tbody id="rowsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzzPVO3Z-ZQVCzjOgyhL8yseRdkwdlw4TtL1Ea5c4y78Cgf9pjuXYGNdnITAsWSdQY8/exec";
+    const HEBREW_DAYS = ["א'", "ב'", "ג'", "ד'", "ה'", "ו'", "ש'"];
+    const $ = (id) => document.getElementById(id);
+
+    let editingIso = "";
+    let cachedRows = [];
+    let chartMode = "daily";
+    let weekOffset = 0;
+
+    function todayIso() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    }
+
+    function toIsoDate(val) {
+      if (!val) return "";
+      const s = String(val).trim();
+      const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+      const dmy = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
+      if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}`;
+      return "";
+    }
+
+    function toDisplayDate(val) {
+      const iso = toIsoDate(val);
+      if (iso) {
+        const [y, m, d] = iso.split("-");
+        return `${d}.${m}.${y}`;
+      }
+      return val ? String(val).trim() : "";
+    }
+
+    function parseLocalDate(iso) {
+      const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return null;
+      return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    }
+
+    function formatShortFromDate(d) {
+      return `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}`;
+    }
+
+    function getSundayOfWeek(dateObj) {
+      return new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate() - dateObj.getDay());
+    }
+
+    function weekKeyFromDate(sunday) {
+      return `${sunday.getFullYear()}-${String(sunday.getMonth() + 1).padStart(2, "0")}-${String(sunday.getDate()).padStart(2, "0")}`;
+    }
+
+    function showBanner(msg, isErr = false) {
+      const el = $("banner");
+      el.textContent = msg;
+      el.className = isErr ? "banner err" : "banner";
+      el.style.display = "block";
+    }
+
+    function updateEditUi() {
+      const badge = $("editBadge");
+      const cancelBtn = $("cancelEditBtn");
+      const saveBtn = $("saveBtn");
+
+      if (editingIso) {
+        badge.textContent = `עריכת יום ${toDisplayDate(editingIso)}`;
+        badge.style.display = "inline-block";
+        cancelBtn.style.display = "inline-block";
+        saveBtn.textContent = "עדכן יום";
+      } else {
+        badge.style.display = "none";
+        cancelBtn.style.display = "none";
+        saveBtn.textContent = "שמור יום";
+      }
+      renderTable(cachedRows);
+    }
+
+    function startEditRow(row) {
+      const iso = toIsoDate(row[0]);
+      if (!iso) return;
+
+      editingIso = iso;
+      $("date").value = iso;
+      $("low").value = row[1] ?? "";
+      $("high").value = row[3] ?? "";
+      if (row[4] !== "" && row[4] !== undefined) $("targetMin").value = row[4];
+      if (row[5] !== "" && row[5] !== undefined) $("targetMax").value = row[5];
+      $("notes").value = row[9] ?? "";
+
+      updateEditUi();
+      $("formCard").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function cancelEdit() {
+      editingIso = "";
+      $("low").value = "";
+      $("high").value = "";
+      $("notes").value = "";
+      $("date").value = todayIso();
+      updateEditUi();
+    }
+
+    function extractPoints(rows) {
+      return (Array.isArray(rows) ? rows : [])
+        .filter(r => r && toIsoDate(r[0]))
+        .sort((a, b) => toIsoDate(a[0]).localeCompare(toIsoDate(b[0])))
+        .map(r => {
+          const iso = toIsoDate(r[0]);
+          const dateObj = parseLocalDate(iso);
+          const low = Number(r[1]);
+          const high = Number(r[3]);
+          const avgRaw = Number(r[2]);
+          const avg = Number.isFinite(avgRaw) && avgRaw > 0
+            ? avgRaw
+            : (Number.isFinite(low) && Number.isFinite(high) ? (low + high) / 2 : NaN);
+          const tMin = Number(r[4]);
+          const tMax = Number(r[5]);
+          return {
+            iso,
+            label: toDisplayDate(iso).slice(0, 5),
+            dayLabel: dateObj ? `יום ${HEBREW_DAYS[dateObj.getDay()]}` : "",
+            low: Number.isFinite(low) ? low : avg,
+            high: Number.isFinite(high) ? high : avg,
+            avg,
+            tMin: Number.isFinite(tMin) && tMin > 0 ? tMin : null,
+            tMax: Number.isFinite(tMax) && tMax > 0 ? tMax : null
+          };
+        })
+        .filter(p => Number.isFinite(p.avg));
+    }
+
+    function groupBySundayWeek(dailyPoints) {
+      const map = new Map();
+      for (const p of dailyPoints) {
+        const d = parseLocalDate(p.iso);
+        if (!d) continue;
+        const sunday = getSundayOfWeek(d);
+        const key = weekKeyFromDate(sunday);
+        if (!map.has(key)) {
+          const saturday = new Date(sunday.getFullYear(), sunday.getMonth(), sunday.getDate() + 6);
+          map.set(key, { key, sunday, saturday, days: [] });
+        }
+        map.get(key).days.push(p);
+      }
+      return Array.from(map.values()).sort((a, b) => a.sunday - b.sunday);
+    }
+
+    function buildFullWeekSlots(weekGroup) {
+      const byIso = new Map(weekGroup.days.map(p => [p.iso, p]));
+      const slots = [];
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(weekGroup.sunday.getFullYear(), weekGroup.sunday.getMonth(), weekGroup.sunday.getDate() + i);
+        const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        const existing = byIso.get(iso);
+        slots.push({
+          iso,
+          label: formatShortFromDate(d),
+          dayLabel: `יום ${HEBREW_DAYS[d.getDay()]}`,
+          hasData: Boolean(existing),
+          low: existing ? existing.low : null,
+          high: existing ? existing.high : null,
+          avg: existing ? existing.avg : null,
+          tMin: existing ? existing.tMin : null,
+          tMax: existing ? existing.tMax : null,
+          tooltipExtra: ""
+        });
+      }
+      return slots;
+    }
+
+    function buildWeeklySummaryPoints(weekGroups) {
+      return weekGroups.map(w => {
+        const count = w.days.length;
+        const lowSum = w.days.reduce((acc, p) => acc + p.low, 0);
+        const highSum = w.days.reduce((acc, p) => acc + p.high, 0);
+        const avgSum = w.days.reduce((acc, p) => acc + p.avg, 0);
+        const tMins = w.days.filter(p => p.tMin !== null).map(p => p.tMin);
+        const tMaxs = w.days.filter(p => p.tMax !== null).map(p => p.tMax);
+        return {
+          label: `${formatShortFromDate(w.sunday)}–${formatShortFromDate(w.saturday)}`,
+          dayLabel: "",
+          hasData: true,
+          tooltipExtra: ` · ממוצע ${count} ימים`,
+          low: lowSum / count,
+          high: highSum / count,
+          avg: avgSum / count,
+          tMin: tMins.length ? tMins.reduce((a, b) => a + b, 0) / tMins.length : null,
+          tMax: tMaxs.length ? tMaxs.reduce((a, b) => a + b, 0) / tMaxs.length : null
+        };
+      });
+    }
+
+    function updateChartControls(weekGroups) {
+      const isDaily = chartMode === "daily";
+      $("modeDailyBtn").classList.toggle("active", isDaily);
+      $("modeWeeklyBtn").classList.toggle("active", !isDaily);
+      $("dailyNav").style.display = isDaily ? "inline-flex" : "none";
+      $("chartTitle").textContent = isDaily
+        ? "גרף קלוריות (מינ'–מקס' וממוצע · שבוע א'–ש')"
+        : "גרף קלוריות שבועי (ממוצע שבועי א'–ש')";
+
+      if (!isDaily) return;
+
+      const totalWeeks = weekGroups.length;
+      if (totalWeeks === 0) {
+        $("dailyRangeLabel").textContent = "—";
+        $("prevWeekBtn").disabled = true;
+        $("nextWeekBtn").disabled = true;
+        return;
+      }
+
+      const maxOffset = Math.max(0, totalWeeks - 1);
+      if (weekOffset > maxOffset) weekOffset = maxOffset;
+
+      const activeWeek = weekGroups[totalWeeks - 1 - weekOffset];
+      $("dailyRangeLabel").textContent = `${formatShortFromDate(activeWeek.sunday)} – ${formatShortFromDate(activeWeek.saturday)}`;
+      $("prevWeekBtn").disabled = weekOffset >= maxOffset;
+      $("nextWeekBtn").disabled = weekOffset <= 0;
+    }
+
+    function renderChart(rows) {
+      const svg = $("chart");
+      const W = 860, H = 280;
+      try {
+        const pad = { top: 18, right: 20, bottom: 52, left: 54 };
+        const plotW = W - pad.left - pad.right;
+        const plotH = H - pad.top - pad.bottom;
+
+        const sortedDaily = extractPoints(rows);
+        const weekGroups = groupBySundayWeek(sortedDaily);
+        updateChartControls(weekGroups);
+
+        let points = [];
+        if (weekGroups.length > 0) {
+          if (chartMode === "weekly") {
+            points = buildWeeklySummaryPoints(weekGroups);
+          } else {
+            const idx = Math.max(0, weekGroups.length - 1 - weekOffset);
+            points = buildFullWeekSlots(weekGroups[idx]);
+          }
+        }
+
+        const dataPoints = points.filter(p => p.hasData && Number.isFinite(p.avg));
+        if (!dataPoints.length) {
+          svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" fill="#94a3b8" text-anchor="middle" font-size="14">אין נתונים להצגה בגרף</text>`;
+          return;
+        }
+
+        const allVals = [];
+        dataPoints.forEach(p => {
+          if (Number.isFinite(p.low)) allVals.push(p.low);
+          if (Number.isFinite(p.high)) allVals.push(p.high);
+          allVals.push(p.avg);
+          if (p.tMin !== null) allVals.push(p.tMin);
+          if (p.tMax !== null) allVals.push(p.tMax);
+        });
+
+        const minY = Math.max(0, Math.floor((Math.min(...allVals) - 150) / 100) * 100);
+        const maxY = Math.ceil((Math.max(...allVals) + 150) / 100) * 100;
+        const spanY = Math.max(maxY - minY, 1);
+
+        const xAt = (i) => pad.left + (points.length === 1 ? plotW / 2 : (i / (points.length - 1)) * plotW);
+        const yAt = (v) => pad.top + (1 - (v - minY) / spanY) * plotH;
+
+        const parts = [];
+
+        for (let k = 0; k <= 4; k++) {
+          const val = minY + (spanY * k) / 4;
+          const y = yAt(val);
+          parts.push(`<line x1="${pad.left}" y1="${y}" x2="${W - pad.right}" y2="${y}" stroke="#334155" stroke-dasharray="3 3" />`);
+          parts.push(`<text x="${pad.left - 8}" y="${y + 4}" fill="#94a3b8" font-size="11" text-anchor="end">${Math.round(val)}</text>`);
+        }
+
+        const lastTarget = [...dataPoints].reverse().find(p => p.tMin !== null && p.tMax !== null);
+        if (lastTarget) {
+          const yTop = yAt(lastTarget.tMax);
+          const yBot = yAt(lastTarget.tMin);
+          parts.push(`<rect x="${pad.left}" y="${yTop}" width="${plotW}" height="${Math.max(yBot - yTop, 1)}" fill="rgba(34,197,94,0.12)" />`);
+          parts.push(`<line x1="${pad.left}" y1="${yTop}" x2="${W - pad.right}" y2="${yTop}" stroke="#22c55e" stroke-dasharray="5 4" stroke-width="1.2" />`);
+          parts.push(`<line x1="${pad.left}" y1="${yBot}" x2="${W - pad.right}" y2="${yBot}" stroke="#22c55e" stroke-dasharray="5 4" stroke-width="1.2" />`);
+        }
+
+        const segments = [];
+        let currentSeg = [];
+        points.forEach((p, i) => {
+          if (p.hasData && Number.isFinite(p.avg)) {
+            currentSeg.push({ point: p, index: i });
+          } else if (currentSeg.length) {
+            segments.push(currentSeg);
+            currentSeg = [];
+          }
+        });
+        if (currentSeg.length) segments.push(currentSeg);
+
+        segments.forEach(seg => {
+          if (seg.length > 1) {
+            const upper = seg.map(({ point, index }) => `${xAt(index)},${yAt(point.high)}`).join(" ");
+            const lower = [...seg].reverse().map(({ point, index }) => `${xAt(index)},${yAt(point.low)}`).join(" ");
+            parts.push(`<polygon points="${upper} ${lower}" fill="rgba(56,189,248,0.22)" />`);
+
+            const linePts = seg.map(({ point, index }) => `${xAt(index)},${yAt(point.avg)}`).join(" ");
+            parts.push(`<polyline fill="none" stroke="#38bdf8" stroke-width="2.5" points="${linePts}" />`);
+          } else {
+            const { point, index } = seg[0];
+            const x = xAt(index);
+            parts.push(`<line x1="${x}" y1="${yAt(point.high)}" x2="${x}" y2="${yAt(point.low)}" stroke="rgba(56,189,248,0.5)" stroke-width="8" stroke-linecap="round" />`);
+          }
+        });
+
+        const step = chartMode === "weekly" ? Math.max(1, Math.ceil(points.length / 10)) : 1;
+        points.forEach((p, i) => {
+          const x = xAt(i);
+          if (p.hasData && Number.isFinite(p.avg)) {
+            const y = yAt(p.avg);
+            const extra = p.tooltipExtra || "";
+            const dayPrefix = p.dayLabel ? `${p.dayLabel} ` : "";
+            parts.push(`<circle cx="${x}" cy="${y}" r="4" fill="#38bdf8"><title>${dayPrefix}${p.label}${extra}: ממוצע ${Math.round(p.avg)} (${Math.round(p.low)}–${Math.round(p.high)})</title></circle>`);
+          }
+          if (i % step === 0 || i === points.length - 1) {
+            const dateColor = p.hasData ? "#94a3b8" : "#475569";
+            const dayColor = p.hasData ? "#64748b" : "#334155";
+            parts.push(`<text x="${x}" y="${H - 26}" fill="${dateColor}" font-size="11" text-anchor="middle">${p.label}</text>`);
+            if (p.dayLabel) {
+              parts.push(`<text x="${x}" y="${H - 10}" fill="${dayColor}" font-size="10.5" text-anchor="middle">${p.dayLabel}</text>`);
+            }
+          }
+        });
+
+        svg.innerHTML = parts.join("");
+      } catch (err) {
+        svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" fill="#f87171" text-anchor="middle" font-size="13">שגיאה בציור הגרף: ${err.message || err}</text>`;
+      }
+    }
+
+    function setChartMode(mode) {
+      chartMode = mode;
+      renderChart(cachedRows);
+    }
+
+    function shiftWeek(delta) {
+      const weekGroups = groupBySundayWeek(extractPoints(cachedRows));
+      const maxOffset = Math.max(0, weekGroups.length - 1);
+      weekOffset = Math.min(maxOffset, Math.max(0, weekOffset + delta));
+      renderChart(cachedRows);
+    }
+
+    function renderTable(validRows) {
+      const body = $("rowsBody");
+      body.innerHTML = "";
+      const recent = [...(Array.isArray(validRows) ? validRows : [])].reverse().slice(0, 15);
+
+      for (const r of recent) {
+        const iso = toIsoDate(r[0]);
+        const tr = document.createElement("tr");
+        if (editingIso && iso === editingIso) tr.className = "editing-row";
+
+        const low = r[1] ?? "";
+        const avg = r[2] ?? "—";
+        const high = r[3] ?? "";
+        const tMin = r[4] ?? "";
+        const tMax = r[5] ?? "";
+        const notes = r[9] ?? "";
+
+        tr.innerHTML = `
+          <td class="nowrap">${toDisplayDate(r[0])}</td>
+          <td class="col-range">${low}–${high}</td>
+          <td class="nowrap">${avg}</td>
+          <td class="col-target">${tMin}–${tMax}</td>
+          <td>${notes}</td>
+          <td class="nowrap"><button type="button" class="small edit-btn">ערוך</button></td>
+        `;
+        tr.querySelector(".edit-btn").addEventListener("click", () => startEditRow(r));
+        body.appendChild(tr);
+      }
+    }
+
+    async function loadDaily() {
+      try {
+        const res = await fetch(`${WEB_APP_URL}?sheet=daily`, { cache: "no-store" });
+        const data = await res.json();
+        if (!data || !data.ok || !Array.isArray(data.rows)) {
+          showBanner("שגיאה בטעינה מהגיליון", true);
+          return;
+        }
+        const validRows = data.rows.slice(1).filter(r => r && r[0]);
+        cachedRows = validRows;
+        renderChart(validRows);
+        renderTable(validRows);
+      } catch (err) {
+        showBanner(`שגיאת רשת בטעינה: ${err.message || err}`, true);
+      }
+    }
+
+    async function saveDaily() {
+      const dateVal = $("date").value || todayIso();
+      const wasEditing = Boolean(editingIso);
+      const payload = {
+        sheet: "daily",
+        date: dateVal,
+        low: Number($("low").value || 0),
+        high: Number($("high").value || $("low").value || 0),
+        targetMin: Number($("targetMin").value || 1850),
+        targetMax: Number($("targetMax").value || 1950),
+        notes: $("notes").value.trim()
+      };
+
+      try {
+        const res = await fetch(WEB_APP_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (data && data.ok === false) {
+          showBanner(`שגיאה בשמירה: ${data.error || "לא ידוע"}`, true);
+          return;
+        }
+        const savedDate = toDisplayDate(data.date || dateVal);
+        const rowInfo = data.row ? ` (שורה ${data.row})` : "";
+        const verb = wasEditing ? "עודכן" : "נשמר";
+        showBanner(`${verb} יום ${savedDate}${rowInfo}`);
+
+        editingIso = "";
+        weekOffset = 0;
+        $("low").value = "";
+        $("high").value = "";
+        $("notes").value = "";
+        updateEditUi();
+        await loadDaily();
+      } catch (err) {
+        showBanner(`שגיאת רשת בשמירה: ${err.message || err}`, true);
+      }
+    }
+
+    $("date").value = todayIso();
+    $("saveBtn").addEventListener("click", saveDaily);
+    $("cancelEditBtn").addEventListener("click", cancelEdit);
+    $("loadBtn").addEventListener("click", loadDaily);
+    $("modeDailyBtn").addEventListener("click", () => setChartMode("daily"));
+    $("modeWeeklyBtn").addEventListener("click", () => setChartMode("weekly"));
+    $("prevWeekBtn").addEventListener("click", () => shiftWeek(1));
+    $("nextWeekBtn").addEventListener("click", () => shiftWeek(-1));
+    loadDaily();
+  </script>
+</body>
+</html>
