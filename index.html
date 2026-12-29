@@ -38,11 +38,35 @@
     }
     .actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
     button { width: auto; padding: 10px 18px; cursor: pointer; font-weight: 600; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
     button.small { padding: 6px 12px; font-size: 13px; }
     .primary { background: var(--accent); color: #0f172a; border: none; }
     .warn-btn { background: transparent; color: #fde68a; border-color: var(--warn); display: none; }
     .banner { padding: 10px 14px; border-radius: 8px; background: #052e16; border: 1px solid var(--ok); display: none; }
     .banner.err { background: #450a0a; border-color: #dc2626; }
+
+    .chart-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .seg-group {
+      display: inline-flex;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .seg-btn {
+      padding: 6px 12px;
+      font-size: 13px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .seg-btn.active { background: var(--accent); color: #0f172a; }
+    .nav-group { display: inline-flex; align-items: center; gap: 6px; }
+    .nav-label { font-size: 13px; color: var(--muted); min-width: 108px; text-align: center; }
+
     .chart-wrap { width: 100%; overflow-x: auto; }
     svg { width: 100%; min-width: 620px; height: 260px; display: block; }
     .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 8px; }
@@ -103,7 +127,20 @@
     </div>
 
     <div class="card">
-      <h3 style="margin:0 0 8px;">גרף קלוריות (מינ'–מקס' וממוצע)</h3>
+      <div class="header-row">
+        <h3 id="chartTitle" style="margin:0;">גרף קלוריות (מינ'–מקס' וממוצע · 7 ימים)</h3>
+        <div class="chart-controls">
+          <div class="seg-group" role="tablist" aria-label="מצב תצוגת גרף">
+            <button type="button" id="modeDailyBtn" class="seg-btn active">יומי (7 ימים)</button>
+            <button type="button" id="modeWeeklyBtn" class="seg-btn">שבועי (ממוצע)</button>
+          </div>
+          <div class="nav-group" id="dailyNav">
+            <button type="button" class="small" id="prevDaysBtn" title="7 ימים אחורה">◀ אחורה</button>
+            <span class="nav-label" id="dailyRangeLabel">—</span>
+            <button type="button" class="small" id="nextDaysBtn" title="קדימה להיום">קדימה ▶</button>
+          </div>
+        </div>
+      </div>
       <div class="chart-wrap">
         <svg id="chart" viewBox="0 0 860 260" aria-label="גרף קלוריות"></svg>
       </div>
@@ -136,10 +173,13 @@
 
   <script>
     const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzzPVO3Z-ZQVCzjOgyhL8yseRdkwdlw4TtL1Ea5c4y78Cgf9pjuXYGNdnITAsWSdQY8/exec";
+    const DAYS_PER_VIEW = 7;
     const $ = (id) => document.getElementById(id);
 
     let editingIso = "";
     let cachedRows = [];
+    let chartMode = "daily"; // "daily" | "weekly"
+    let dailyOffset = 0;     // 0 = 7 הימים האחרונים, ככל שגדול יותר כך חוזרים אחורה
 
     function todayIso() {
       const now = new Date();
@@ -166,6 +206,18 @@
         return `${d}.${m}.${y}`;
       }
       return val ? String(val).trim() : "";
+    }
+
+    function parseLocalDate(iso) {
+      const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return null;
+      return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    }
+
+    function formatShortFromDate(d) {
+      const dd = String(d.getDate()).padStart(2, "0");
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      return `${dd}.${mm}`;
     }
 
     function showBanner(msg, isErr = false) {
@@ -218,15 +270,12 @@
       updateEditUi();
     }
 
-    function renderChart(rowsAsc) {
-      const svg = $("chart");
-      const W = 860, H = 260;
-      const pad = { top: 18, right: 20, bottom: 38, left: 54 };
-      const plotW = W - pad.left - pad.right;
-      const plotH = H - pad.top - pad.bottom;
-
-      const points = rowsAsc
+    function extractPoints(rows) {
+      return [...rows]
+        .filter(r => r && toIsoDate(r[0]))
+        .sort((a, b) => toIsoDate(a[0]).localeCompare(toIsoDate(b[0])))
         .map(r => {
+          const iso = toIsoDate(r[0]);
           const low = Number(r[1]);
           const high = Number(r[3]);
           const avgRaw = Number(r[2]);
@@ -236,7 +285,8 @@
           const tMin = Number(r[4]);
           const tMax = Number(r[5]);
           return {
-            label: toDisplayDate(r[0]).slice(0, 5),
+            iso,
+            label: toDisplayDate(iso).slice(0, 5),
             low: Number.isFinite(low) ? low : avg,
             high: Number.isFinite(high) ? high : avg,
             avg,
@@ -245,6 +295,102 @@
           };
         })
         .filter(p => Number.isFinite(p.avg));
+    }
+
+    function buildWeeklyPoints(dailyPoints) {
+      const weeks = new Map();
+
+      for (const p of dailyPoints) {
+        const d = parseLocalDate(p.iso);
+        if (!d) continue;
+
+        const sunday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay());
+        const key = `${sunday.getFullYear()}-${String(sunday.getMonth() + 1).padStart(2, "0")}-${String(sunday.getDate()).padStart(2, "0")}`;
+
+        if (!weeks.has(key)) {
+          weeks.set(key, {
+            sunday,
+            count: 0,
+            lowSum: 0,
+            highSum: 0,
+            avgSum: 0,
+            tMinSum: 0,
+            tMinCount: 0,
+            tMaxSum: 0,
+            tMaxCount: 0
+          });
+        }
+
+        const w = weeks.get(key);
+        w.count += 1;
+        w.lowSum += p.low;
+        w.highSum += p.high;
+        w.avgSum += p.avg;
+        if (p.tMin !== null) { w.tMinSum += p.tMin; w.tMinCount += 1; }
+        if (p.tMax !== null) { w.tMaxSum += p.tMax; w.tMaxCount += 1; }
+      }
+
+      return Array.from(weeks.values())
+        .sort((a, b) => a.sunday - b.sunday)
+        .map(w => {
+          const saturday = new Date(w.sunday.getFullYear(), w.sunday.getMonth(), w.sunday.getDate() + 6);
+          return {
+            label: `${formatShortFromDate(w.sunday)}–${formatShortFromDate(saturday)}`,
+            tooltipExtra: ` · ממוצע ${w.count} ימים`,
+            low: w.lowSum / w.count,
+            high: w.highSum / w.count,
+            avg: w.avgSum / w.count,
+            tMin: w.tMinCount ? w.tMinSum / w.tMinCount : null,
+            tMax: w.tMaxCount ? w.tMaxSum / w.tMaxCount : null
+          };
+        });
+    }
+
+    function updateChartControls(sortedDailyPoints) {
+      const isDaily = chartMode === "daily";
+      $("modeDailyBtn").classList.toggle("active", isDaily);
+      $("modeWeeklyBtn").classList.toggle("active", !isDaily);
+      $("dailyNav").style.display = isDaily ? "inline-flex" : "none";
+      $("chartTitle").textContent = isDaily
+        ? `גרף קלוריות (מינ'–מקס' וממוצע · ${DAYS_PER_VIEW} ימים)`
+        : "גרף קלוריות שבועי (ממוצע שבועי)";
+
+      if (!isDaily) return;
+
+      const total = sortedDailyPoints.length;
+      const maxOffset = Math.max(0, total - DAYS_PER_VIEW);
+      if (dailyOffset > maxOffset) dailyOffset = maxOffset;
+
+      const endIdx = Math.max(0, total - dailyOffset);
+      const startIdx = Math.max(0, endIdx - DAYS_PER_VIEW);
+      const slice = sortedDailyPoints.slice(startIdx, endIdx);
+
+      $("dailyRangeLabel").textContent = slice.length
+        ? `${slice[0].label} – ${slice[slice.length - 1].label}`
+        : "—";
+      $("prevDaysBtn").disabled = startIdx === 0;
+      $("nextDaysBtn").disabled = dailyOffset === 0;
+    }
+
+    function renderChart(rows) {
+      const svg = $("chart");
+      const W = 860, H = 260;
+      const pad = { top: 18, right: 20, bottom: 38, left: 54 };
+      const plotW = W - pad.left - pad.right;
+      const plotH = H - pad.top - pad.bottom;
+
+      const sortedDaily = extractPoints(rows);
+      updateChartControls(sortedDaily);
+
+      let points;
+      if (chartMode === "weekly") {
+        points = buildWeeklyPoints(sortedDaily);
+      } else {
+        const total = sortedDaily.length;
+        const endIdx = Math.max(0, total - dailyOffset);
+        const startIdx = Math.max(0, endIdx - DAYS_PER_VIEW);
+        points = sortedDaily.slice(startIdx, endIdx);
+      }
 
       if (!points.length) {
         svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" fill="#94a3b8" text-anchor="middle" font-size="14">אין נתונים להצגה בגרף</text>`;
@@ -296,13 +442,26 @@
       points.forEach((p, i) => {
         const x = xAt(i);
         const y = yAt(p.avg);
-        parts.push(`<circle cx="${x}" cy="${y}" r="3.5" fill="#38bdf8"><title>${p.label}: ממוצע ${Math.round(p.avg)} (${Math.round(p.low)}–${Math.round(p.high)})</title></circle>`);
+        const extra = p.tooltipExtra || "";
+        parts.push(`<circle cx="${x}" cy="${y}" r="4" fill="#38bdf8"><title>${p.label}${extra}: ממוצע ${Math.round(p.avg)} (${Math.round(p.low)}–${Math.round(p.high)})</title></circle>`);
         if (i % step === 0 || i === points.length - 1) {
           parts.push(`<text x="${x}" y="${H - 12}" fill="#94a3b8" font-size="11" text-anchor="middle">${p.label}</text>`);
         }
       });
 
       svg.innerHTML = parts.join("");
+    }
+
+    function setChartMode(mode) {
+      chartMode = mode;
+      renderChart(cachedRows);
+    }
+
+    function shiftDaily(delta) {
+      const total = extractPoints(cachedRows).length;
+      const maxOffset = Math.max(0, total - DAYS_PER_VIEW);
+      dailyOffset = Math.min(maxOffset, Math.max(0, dailyOffset + delta));
+      renderChart(cachedRows);
     }
 
     function renderTable(validRows) {
@@ -345,7 +504,7 @@
         }
         const validRows = data.rows.slice(1).filter(r => r && r[0]);
         cachedRows = validRows;
-        renderChart(validRows.slice(-21));
+        renderChart(validRows);
         renderTable(validRows);
       } catch (err) {
         showBanner(`שגיאת רשת בטעינה: ${err.message || err}`, true);
@@ -382,6 +541,7 @@
         showBanner(`${verb} יום ${savedDate}${rowInfo}`);
 
         editingIso = "";
+        dailyOffset = 0;
         $("low").value = "";
         $("high").value = "";
         $("notes").value = "";
@@ -396,6 +556,10 @@
     $("saveBtn").addEventListener("click", saveDaily);
     $("cancelEditBtn").addEventListener("click", cancelEdit);
     $("loadBtn").addEventListener("click", loadDaily);
+    $("modeDailyBtn").addEventListener("click", () => setChartMode("daily"));
+    $("modeWeeklyBtn").addEventListener("click", () => setChartMode("weekly"));
+    $("prevDaysBtn").addEventListener("click", () => shiftDaily(DAYS_PER_VIEW));
+    $("nextDaysBtn").addEventListener("click", () => shiftDaily(-DAYS_PER_VIEW));
     loadDaily();
   </script>
 </body>
