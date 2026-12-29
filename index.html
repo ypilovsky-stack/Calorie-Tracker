@@ -65,7 +65,7 @@
     }
     .seg-btn.active { background: var(--accent); color: #0f172a; }
     .nav-group { display: inline-flex; align-items: center; gap: 6px; }
-    .nav-label { font-size: 13px; color: var(--muted); min-width: 108px; text-align: center; }
+    .nav-label { font-size: 13px; color: var(--muted); min-width: 112px; text-align: center; }
 
     .chart-wrap { width: 100%; overflow-x: auto; }
     svg { width: 100%; min-width: 620px; height: 260px; display: block; }
@@ -128,16 +128,17 @@
 
     <div class="card">
       <div class="header-row">
-        <h3 id="chartTitle" style="margin:0;">גרף קלוריות (מינ'–מקס' וממוצע · 7 ימים)</h3>
+        <h3 id="chartTitle" style="margin:0;">גרף קלוריות (מינ'–מקס' וממוצע · שבוע ראשון–שבת)</h3>
         <div class="chart-controls">
           <div class="seg-group" role="tablist" aria-label="מצב תצוגת גרף">
-            <button type="button" id="modeDailyBtn" class="seg-btn active">יומי (7 ימים)</button>
+            <button type="button" id="modeDailyBtn" class="seg-btn active">יומי (א'–ש')</button>
             <button type="button" id="modeWeeklyBtn" class="seg-btn">שבועי (ממוצע)</button>
           </div>
+          <!-- ב-RTL: קדימה ראשון (ימין), אחורה אחרון (שמאל) -->
           <div class="nav-group" id="dailyNav">
-            <button type="button" class="small" id="prevDaysBtn" title="7 ימים אחורה">◀ אחורה</button>
+            <button type="button" class="small" id="nextWeekBtn" title="שבוע הבא">קדימה ▶</button>
             <span class="nav-label" id="dailyRangeLabel">—</span>
-            <button type="button" class="small" id="nextDaysBtn" title="קדימה להיום">קדימה ▶</button>
+            <button type="button" class="small" id="prevWeekBtn" title="שבוע קודם">◀ אחורה</button>
           </div>
         </div>
       </div>
@@ -173,13 +174,12 @@
 
   <script>
     const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzzPVO3Z-ZQVCzjOgyhL8yseRdkwdlw4TtL1Ea5c4y78Cgf9pjuXYGNdnITAsWSdQY8/exec";
-    const DAYS_PER_VIEW = 7;
     const $ = (id) => document.getElementById(id);
 
     let editingIso = "";
     let cachedRows = [];
-    let chartMode = "daily"; // "daily" | "weekly"
-    let dailyOffset = 0;     // 0 = 7 הימים האחרונים, ככל שגדול יותר כך חוזרים אחורה
+    let chartMode = "daily";  // "daily" | "weekly"
+    let weekOffset = 0;       // 0 = השבוע האחרון (א'–ש'), 1 = שבוע אחד אחורה וכו'
 
     function todayIso() {
       const now = new Date();
@@ -218,6 +218,14 @@
       const dd = String(d.getDate()).padStart(2, "0");
       const mm = String(d.getMonth() + 1).padStart(2, "0");
       return `${dd}.${mm}`;
+    }
+
+    function getSundayOfWeek(dateObj) {
+      return new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate() - dateObj.getDay());
+    }
+
+    function weekKeyFromDate(sunday) {
+      return `${sunday.getFullYear()}-${String(sunday.getMonth() + 1).padStart(2, "0")}-${String(sunday.getDate()).padStart(2, "0")}`;
     }
 
     function showBanner(msg, isErr = false) {
@@ -297,79 +305,77 @@
         .filter(p => Number.isFinite(p.avg));
     }
 
-    function buildWeeklyPoints(dailyPoints) {
-      const weeks = new Map();
+    // מקבץ את כל הנקודות היומיות לשבועות שמתחילים תמיד ביום ראשון ומסתיימים בשבת
+    function groupBySundayWeek(dailyPoints) {
+      const map = new Map();
 
       for (const p of dailyPoints) {
         const d = parseLocalDate(p.iso);
         if (!d) continue;
-
-        const sunday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay());
-        const key = `${sunday.getFullYear()}-${String(sunday.getMonth() + 1).padStart(2, "0")}-${String(sunday.getDate()).padStart(2, "0")}`;
-
-        if (!weeks.has(key)) {
-          weeks.set(key, {
+        const sunday = getSundayOfWeek(d);
+        const key = weekKeyFromDate(sunday);
+        if (!map.has(key)) {
+          const saturday = new Date(sunday.getFullYear(), sunday.getMonth(), sunday.getDate() + 6);
+          map.set(key, {
+            key,
             sunday,
-            count: 0,
-            lowSum: 0,
-            highSum: 0,
-            avgSum: 0,
-            tMinSum: 0,
-            tMinCount: 0,
-            tMaxSum: 0,
-            tMaxCount: 0
+            saturday,
+            days: []
           });
         }
-
-        const w = weeks.get(key);
-        w.count += 1;
-        w.lowSum += p.low;
-        w.highSum += p.high;
-        w.avgSum += p.avg;
-        if (p.tMin !== null) { w.tMinSum += p.tMin; w.tMinCount += 1; }
-        if (p.tMax !== null) { w.tMaxSum += p.tMax; w.tMaxCount += 1; }
+        map.get(key).days.push(p);
       }
 
-      return Array.from(weeks.values())
-        .sort((a, b) => a.sunday - b.sunday)
-        .map(w => {
-          const saturday = new Date(w.sunday.getFullYear(), w.sunday.getMonth(), w.sunday.getDate() + 6);
-          return {
-            label: `${formatShortFromDate(w.sunday)}–${formatShortFromDate(saturday)}`,
-            tooltipExtra: ` · ממוצע ${w.count} ימים`,
-            low: w.lowSum / w.count,
-            high: w.highSum / w.count,
-            avg: w.avgSum / w.count,
-            tMin: w.tMinCount ? w.tMinSum / w.tMinCount : null,
-            tMax: w.tMaxCount ? w.tMaxSum / w.tMaxCount : null
-          };
-        });
+      return Array.from(map.values()).sort((a, b) => a.sunday - b.sunday);
     }
 
-    function updateChartControls(sortedDailyPoints) {
+    function buildWeeklySummaryPoints(weekGroups) {
+      return weekGroups.map(w => {
+        const count = w.days.length;
+        const lowSum = w.days.reduce((acc, p) => acc + p.low, 0);
+        const highSum = w.days.reduce((acc, p) => acc + p.high, 0);
+        const avgSum = w.days.reduce((acc, p) => acc + p.avg, 0);
+        const tMins = w.days.filter(p => p.tMin !== null).map(p => p.tMin);
+        const tMaxs = w.days.filter(p => p.tMax !== null).map(p => p.tMax);
+
+        return {
+          label: `${formatShortFromDate(w.sunday)}–${formatShortFromDate(w.saturday)}`,
+          tooltipExtra: ` · ממוצע ${count} ימים`,
+          low: lowSum / count,
+          high: highSum / count,
+          avg: avgSum / count,
+          tMin: tMins.length ? tMins.reduce((a, b) => a + b, 0) / tMins.length : null,
+          tMax: tMaxs.length ? tMaxs.reduce((a, b) => a + b, 0) / tMaxs.length : null
+        };
+      });
+    }
+
+    function updateChartControls(weekGroups) {
       const isDaily = chartMode === "daily";
       $("modeDailyBtn").classList.toggle("active", isDaily);
       $("modeWeeklyBtn").classList.toggle("active", !isDaily);
       $("dailyNav").style.display = isDaily ? "inline-flex" : "none";
       $("chartTitle").textContent = isDaily
-        ? `גרף קלוריות (מינ'–מקס' וממוצע · ${DAYS_PER_VIEW} ימים)`
-        : "גרף קלוריות שבועי (ממוצע שבועי)";
+        ? "גרף קלוריות (מינ'–מקס' וממוצע · שבוע א'–ש')"
+        : "גרף קלוריות שבועי (ממוצע שבועי א'–ש')";
 
       if (!isDaily) return;
 
-      const total = sortedDailyPoints.length;
-      const maxOffset = Math.max(0, total - DAYS_PER_VIEW);
-      if (dailyOffset > maxOffset) dailyOffset = maxOffset;
+      const totalWeeks = weekGroups.length;
+      if (totalWeeks === 0) {
+        $("dailyRangeLabel").textContent = "—";
+        $("prevWeekBtn").disabled = true;
+        $("nextWeekBtn").disabled = true;
+        return;
+      }
 
-      const endIdx = Math.max(0, total - dailyOffset);
-      const startIdx = Math.max(0, endIdx - DAYS_PER_VIEW);
-      const slice = sortedDailyPoints.slice(startIdx, endIdx);
+      const maxOffset = Math.max(0, totalWeeks - 1);
+      if (weekOffset > maxOffset) weekOffset = maxOffset;
 
-      $("dailyRangeLabel").textContent = slice.length
-        ? `${slice[0].label} – ${slice[slice.length - 1].label}`
-        : "—";
-      $("prevDaysBtn").disabled = startIdx === 0;
-      $("nextDaysBtn").disabled = dailyOffset === 0;
+      const activeWeek = weekGroups[totalWeeks - 1 - weekOffset];
+      $("dailyRangeLabel").textContent = `${formatShortFromDate(activeWeek.sunday)} – ${formatShortFromDate(activeWeek.saturday)}`;
+      $("prevWeekBtn").disabled = weekOffset >= maxOffset;
+      $("nextWeekBtn").disabled = weekOffset <= 0;
     }
 
     function renderChart(rows) {
@@ -380,16 +386,17 @@
       const plotH = H - pad.top - pad.bottom;
 
       const sortedDaily = extractPoints(rows);
-      updateChartControls(sortedDaily);
+      const weekGroups = groupBySundayWeek(sortedDaily);
+      updateChartControls(weekGroups);
 
-      let points;
-      if (chartMode === "weekly") {
-        points = buildWeeklyPoints(sortedDaily);
-      } else {
-        const total = sortedDaily.length;
-        const endIdx = Math.max(0, total - dailyOffset);
-        const startIdx = Math.max(0, endIdx - DAYS_PER_VIEW);
-        points = sortedDaily.slice(startIdx, endIdx);
+      let points = [];
+      if (weekGroups.length > 0) {
+        if (chartMode === "weekly") {
+          points = buildWeeklySummaryPoints(weekGroups);
+        } else {
+          const idx = Math.max(0, weekGroups.length - 1 - weekOffset);
+          points = weekGroups[idx].days;
+        }
       }
 
       if (!points.length) {
@@ -431,12 +438,18 @@
         parts.push(`<line x1="${pad.left}" y1="${yBot}" x2="${W - pad.right}" y2="${yBot}" stroke="#22c55e" stroke-dasharray="5 4" stroke-width="1.2" />`);
       }
 
-      const upper = points.map((p, i) => `${xAt(i)},${yAt(p.high)}`).join(" ");
-      const lower = [...points].reverse().map((p, i) => `${xAt(points.length - 1 - i)},${yAt(p.low)}`).join(" ");
-      parts.push(`<polygon points="${upper} ${lower}" fill="rgba(56,189,248,0.22)" />`);
+      if (points.length > 1) {
+        const upper = points.map((p, i) => `${xAt(i)},${yAt(p.high)}`).join(" ");
+        const lower = [...points].reverse().map((p, i) => `${xAt(points.length - 1 - i)},${yAt(p.low)}`).join(" ");
+        parts.push(`<polygon points="${upper} ${lower}" fill="rgba(56,189,248,0.22)" />`);
 
-      const linePts = points.map((p, i) => `${xAt(i)},${yAt(p.avg)}`).join(" ");
-      parts.push(`<polyline fill="none" stroke="#38bdf8" stroke-width="2.5" points="${linePts}" />`);
+        const linePts = points.map((p, i) => `${xAt(i)},${yAt(p.avg)}`).join(" ");
+        parts.push(`<polyline fill="none" stroke="#38bdf8" stroke-width="2.5" points="${linePts}" />`);
+      } else {
+        // במקרה שיש יום אחד בלבד בשבוע, נציג קו אנכי לטווח המינ'-מקס'
+        const x = xAt(0);
+        parts.push(`<line x1="${x}" y1="${yAt(points[0].high)}" x2="${x}" y2="${yAt(points[0].low)}" stroke="rgba(56,189,248,0.5)" stroke-width="8" stroke-linecap="round" />`);
+      }
 
       const step = Math.max(1, Math.ceil(points.length / 10));
       points.forEach((p, i) => {
@@ -457,10 +470,10 @@
       renderChart(cachedRows);
     }
 
-    function shiftDaily(delta) {
-      const total = extractPoints(cachedRows).length;
-      const maxOffset = Math.max(0, total - DAYS_PER_VIEW);
-      dailyOffset = Math.min(maxOffset, Math.max(0, dailyOffset + delta));
+    function shiftWeek(delta) {
+      const weekGroups = groupBySundayWeek(extractPoints(cachedRows));
+      const maxOffset = Math.max(0, weekGroups.length - 1);
+      weekOffset = Math.min(maxOffset, Math.max(0, weekOffset + delta));
       renderChart(cachedRows);
     }
 
@@ -541,7 +554,7 @@
         showBanner(`${verb} יום ${savedDate}${rowInfo}`);
 
         editingIso = "";
-        dailyOffset = 0;
+        weekOffset = 0;
         $("low").value = "";
         $("high").value = "";
         $("notes").value = "";
@@ -558,8 +571,8 @@
     $("loadBtn").addEventListener("click", loadDaily);
     $("modeDailyBtn").addEventListener("click", () => setChartMode("daily"));
     $("modeWeeklyBtn").addEventListener("click", () => setChartMode("weekly"));
-    $("prevDaysBtn").addEventListener("click", () => shiftDaily(DAYS_PER_VIEW));
-    $("nextDaysBtn").addEventListener("click", () => shiftDaily(-DAYS_PER_VIEW));
+    $("prevWeekBtn").addEventListener("click", () => shiftWeek(1));
+    $("nextWeekBtn").addEventListener("click", () => shiftWeek(-1));
     loadDaily();
   </script>
 </body>
